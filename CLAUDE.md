@@ -30,6 +30,7 @@ packages/
   shared/       # Shared types and utilities (frontend only at runtime; the server cannot import it once deployed)
   e2e/          # Playwright E2E tests, sample data and cleanup scripts
 docs/adr/       # Decision records 001 to 010
+docs/runbooks/  # Step-by-step pages for operations done by hand (e-mails, accounts, payments, release)
 ```
 
 ## Commands
