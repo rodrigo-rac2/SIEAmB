@@ -129,6 +129,7 @@ npm run test:e2e       # end-to-end (buida o site e testa no navegador)
 # 4. Checagens de qualidade (a CI roda isso em todo PR)
 npm run lint
 npm run typecheck
+npm run docs:links   # links e âncoras dos arquivos .md
 
 # 5. Build de produção + preview local
 npm run build
