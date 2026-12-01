@@ -17,6 +17,7 @@
     "test:e2e": "npm run test -w @sieamb/e2e",
     "lint": "eslint packages/*/src --ext .ts,.tsx",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "docs:links": "node scripts/check-doc-links.mjs",
     "format": "prettier --write \"packages/*/src/**/*.{ts,tsx,css,json}\""
   },
   "devDependencies": {
