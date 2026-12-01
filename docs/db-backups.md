@@ -1,5 +1,7 @@
 # Database backups
 
+> One of the [runbooks](runbooks/README.md).
+
 `.github/workflows/db-backup.yml` dumps the production database (`sieamb-prod`) every Sunday at 06:00 UTC: the `public` schema with its data, plus the `auth.users` and `auth.identities` rows. Each dump is encrypted with the `BACKUP_PASSPHRASE` repository secret (gpg, AES256) and uploaded to the [`db-backups` release](https://github.com/rodrigo-rac2/SIEAmB/releases/tag/db-backups). Release files never expire. The repository is public, so only the passphrase protects the data. Keep a copy of it outside GitHub, because a secret can't be read back once it's saved.
 
 ## Archive dump
