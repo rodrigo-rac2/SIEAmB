@@ -8,6 +8,8 @@
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
+**Release of 2026-12-01** (pull request #393): the production backups left the public repository for a private bucket and each one is restored and compared with production, and the account e-mails (sign-up confirmation, new password) go through the outbox with a record and a retry. Some checks of that release were left for the next day: #394.
+
 **Before that release:** testing on a real phone, Rodrigo found that an account could send a paper with nothing but an e-mail. He decided that a person is identified by a document (CPF or passport with its country) at sign-up and on every author line of a paper (ADR-010, issue #342, five parts: #343 to #347). That work went out with the release. The edital says nothing about a document for co-authors: the committee should be told.
 
 **Decided on 2026-11-27, not built:** the review will be blind for the reviewer (#372 to #376, ADR-011 to be written with the first change).
@@ -38,7 +40,7 @@ A part is switched on per deployment by the two variables `VITE_ACCOUNTS_ENABLED
 - **Content** is files in `packages/frontend/src/data/`: dates, fees (three categories, two lots), thematic areas, team, editais, news, presentation text. All real committee content.
 - **Registration**: the form writes to `pre_registrations` (anonymous insert only, nobody reads it from the browser).
 - **Payment** (ADR-004): Mercado Pago Checkout Pro with the Orders API, account held by the Empresa Júnior de Engenharia Florestal - UFCG. Card and boleto, no Pix. Fee looked up on the server from the same table the page shows.
-- **E-mails** (ADR-005): Resend over SMTP as `inscricoes@sieamb.org`, replies to the committee's Gmail. Every e-mail is first a row in an outbox, sent at once and retried by the background job. Reminders are on: 1 and 3 days after registering, then 7 days and 1 day before the end of each fee lot, 08:00 to 20:00 only. The Resend plan was upgraded on 2026-11-17.
+- **E-mails** (ADR-005): Resend over SMTP as `inscricoes@sieamb.org`, replies to the committee's Gmail. Every e-mail is first a row in an outbox, sent at once and retried by the background job. Since 2026-12-01 that includes the account e-mails (sign-up confirmation, new password), which used to be sent once with no record (#388). Reminders are on: 1 and 3 days after registering, then 7 days and 1 day before the end of each fee lot, 08:00 to 20:00 only. The Resend plan was upgraded on 2026-11-17.
 
 ## The submission system (live on production and dev)
 
@@ -82,8 +84,23 @@ Nobody is shown a role above their own. Roles given to an address without an acc
 
 The 43 issues finished on dev close when that pull request reaches `main`.
 
+### Release of 2026-12-01 (pull request #393, `c5d14cc`)
+
+No migrations and no new variables. Before the merge: a backup of production with the label `before-release-2026-12-01`, restored and compared by the workflow itself, and one sign-up with a real address on dev whose e-mail was recorded as sent. After the merge: `/version.json` showed the merged commit and the home page answered. Production had 27 registrations, 21 payments, 15 accounts and 3 papers right before.
+
+What it changed:
+
+- **Backups** (#379, #389): encrypted as before, now kept in a private Cloudflare R2 bucket (`sieamb-backups`), not on a public release of this repository. The 24 older files were copied there and removed from the release. The restore steps in the document did not work (nine tables stayed empty); the restore is now `packages/db/scripts/restore.sh`, and the workflow runs it after every backup against a throwaway database and compares every table with production.
+- **Account e-mails** (#388): recorded in `outbox_emails`, sent at once, retried by the background job.
+- **DMARC** (#392): `sieamb.org` had none; `v=DMARC1; p=none` was added at Cloudflare the same day.
+- **Docs**: runbooks (`docs/runbooks/`), the personal data inventory (`docs/personal-data.md`), a link check in CI.
+
+**Not checked yet, in #394:** a backup run from `main` (before Sunday 2026-12-06, when the scheduled one runs), the live site by hand, the counts after, the background job.
+
 ## Waiting on Rodrigo
 
+- The checks left from the release of 2026-12-01 (#394). The backup run from `main` has a date: before Sunday 2026-12-06.
+- In the Resend dashboard, the two sign-up confirmations a participant reported missing on 2026-11-30 and 2026-12-01: it is the only place that can still say whether they were delivered.
 - Paused on 2026-11-19 while the team and the authors use the live site. The owner account is set (step 7). Step 8 is partly done: eight reviewers were given Avaliador by e-mail; Najara (Administrador) and Thays (Organizador) are Rodrigo's to give in "Pessoas e papéis", unless he already did (one other invitation was waiting before the eight).
 - The one registration with a passport has its country stored as BR (unknown): correct it in the panel.
 - Check in the Resend dashboard that the eight invitations were delivered.
@@ -117,10 +134,10 @@ Full record in `docs/adr/009-runtime-architecture.md`.
 - **Supabase**, two free projects in sa-east-1: `sieamb-prod` (ref `lmqprlysncmnozjrmrsb`) and `sieamb-dev` (ref `tasvpjomfncmrpdosqwm`, shared by dev, previews, local work and the automatic tests). Postgres, Auth, Storage. Row-level security on every table.
 - **Migrations**: hand-written SQL in `packages/db/prisma/migrations`, applied with `DIRECT_URL=<session pooler> npm run migrate:deploy -w @sieamb/db`. Check that the address is the database you mean before running it.
 - **Background job**: `POST /api/v1/payments/emails/deliver` with the site's `CRON_SECRET`. The database starts it every 10 minutes (#273), on dev and, since the release of 2026-11-19, on production. `email-sweep.yml` stays as an hourly second line and as the way to start it by hand ("Run workflow").
-- **Other scheduled jobs** (GitHub Actions): weekly encrypted backup of production (`db-backup.yml`, see `docs/db-backups.md`), keep-alive reads every 4 hours, a watchdog every 6 hours that restores a paused project.
+- **Other scheduled jobs** (GitHub Actions): weekly encrypted backup of production to a private Cloudflare R2 bucket, restored and compared with production on every run (`db-backup.yml`, see `docs/db-backups.md`), keep-alive reads every 4 hours, a watchdog every 6 hours that restores a paused project.
 - **Switches**: `VITE_PAYMENTS_ENABLED` (Preview and Production); `VITE_ACCOUNTS_ENABLED` with `ACCOUNTS_ENABLED` (Preview and, since 2026-11-19, Production); `REMINDERS_ENABLED` (Production); `PAYMENTS_NOW` and `SUBMISSIONS_NOW` move the clock on previews only.
 - **Secrets**: `.env.local` at the repository root is Rodrigo's vault, never committed. Vercel and GitHub hold their own copies. Nothing secret goes in an issue, a pull request or a migration.
-- **Domain**: `sieamb.org` at Cloudflare (registrar and DNS; e-mail routing forwards `inscricoes@` to the committee's Gmail).
+- **Domain**: `sieamb.org` at Cloudflare (registrar and DNS; e-mail routing forwards `inscricoes@` to the committee's Gmail; DKIM and SPF for Resend, DMARC `p=none` since 2026-12-01). The same Cloudflare account holds the R2 bucket of the backups.
 
 ## Tests
 
@@ -139,6 +156,6 @@ Full record in `docs/adr/009-runtime-architecture.md`.
 
 - Live site: https://sieamb.org · Dev: https://dev.sieamb.org
 - Repository: https://github.com/rodrigo-rac2/SIEAmB · Milestones: https://github.com/rodrigo-rac2/SIEAmB/milestones
-- Release draft: https://github.com/rodrigo-rac2/SIEAmB/pull/274 · Hand-over checklist: https://github.com/rodrigo-rac2/SIEAmB/issues/229
+- Releases: https://github.com/rodrigo-rac2/SIEAmB/pull/274 (2026-11-19), https://github.com/rodrigo-rac2/SIEAmB/pull/393 (2026-12-01) · Hand-over checklist: https://github.com/rodrigo-rac2/SIEAmB/issues/229
 - The August 2026 plan, kept as history: `docs/IMPLEMENTATION_PLAN.md`
 - Reference site (inspiration): https://engema.org.br/28/
