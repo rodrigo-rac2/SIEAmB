@@ -1,10 +1,14 @@
 name: DB backup
 
 # Weekly logical backup of the production Supabase database. The free tier has
-# no point-in-time recovery, so this is the recovery path (#13). The repo is
-# public and artifacts expire after 90 days, so each dump is encrypted with
-# BACKUP_PASSPHRASE and kept as an asset of the `db-backups` release, which
-# never expires (#145). Restore steps: docs/db-backups.md.
+# no point-in-time recovery, so this is the recovery path (#13). Each dump is
+# encrypted with BACKUP_PASSPHRASE and kept in a private Cloudflare R2 bucket,
+# which nobody outside can list or download (#379; until then the files were
+# assets of a release of this public repository, #145). Restore steps:
+# docs/db-backups.md.
+# After the upload, the same files are restored into a throwaway database on the
+# runner and every table's row count is compared with production (#389): a backup
+# that cannot be restored fails the run instead of being found out on the bad day.
 on:
   schedule:
     - cron: '0 6 * * 0' # Sundays 06:00 UTC (03:00 Brasília)
@@ -16,13 +20,15 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install PostgreSQL 17 client (pg_dump must be >= the server version)
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
@@ -45,11 +51,14 @@ jobs:
           SAFE_LABEL=$(printf '%s' "${LABEL:-}" | tr -c 'a-zA-Z0-9-' '-' | tr '[:upper:]' '[:lower:]' | sed -E 's/-+/-/g; s/^-|-$//g')
           [ -n "$SAFE_LABEL" ] && STAMP="$STAMP-$SAFE_LABEL"
           mkdir -p dump
+          # Row counts on both sides of the dump, for the restore test at the end. Numbers only.
+          packages/db/scripts/restore.sh counts "$DB_URL" > "$RUNNER_TEMP/counts-before.txt"
           pg_dump "$DB_URL" --schema=public --no-owner --no-privileges --format=custom \
             --file "dump/sieamb-prod-public-$STAMP.dump"
           pg_dump "$DB_URL" --data-only --no-owner --no-privileges --format=custom \
             --table=auth.users --table=auth.identities \
             --file "dump/sieamb-prod-auth-$STAMP.dump"
+          packages/db/scripts/restore.sh counts "$DB_URL" > "$RUNNER_TEMP/counts-after.txt"
           ls -la dump
           pg_restore --list "dump/sieamb-prod-public-$STAMP.dump" | grep -c "TABLE DATA" | xargs -I{} echo "{} tables with data"
 
@@ -75,16 +84,70 @@ jobs:
           done
           echo "all dumps decrypt and read back"
 
-      - name: Upload to the db-backups release
+      - name: Upload to the private R2 bucket
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not accept the checksum headers newer AWS CLIs add by default.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
           set -euo pipefail
-          if ! gh release view db-backups >/dev/null 2>&1; then
-            gh release create db-backups --target "$GITHUB_SHA" --prerelease \
-              --title "Database backups (encrypted)" \
-              --notes "Weekly encrypted pg_dump files of sieamb-prod. Only the BACKUP_PASSPHRASE opens them, see docs/db-backups.md."
-          fi
-          gh release upload db-backups dump/*.gpg
-          gh release view db-backups --json assets --jq '.assets | length' | xargs -I{} echo "{} backup files in the release"
+          for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing: the backup was made and has nowhere to go"
+              exit 1
+            fi
+          done
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          for f in dump/*.gpg; do
+            aws s3 cp "$f" "s3://${R2_BUCKET}/$(basename "$f")" --endpoint-url "$ENDPOINT" --only-show-errors
+          done
+          # Read the listing back: an upload that did not land must fail the run.
+          LISTING=$(aws s3 ls "s3://${R2_BUCKET}/" --endpoint-url "$ENDPOINT")
+          for f in dump/*.gpg; do
+            SIZE=$(stat -c %s "$f")
+            echo "$LISTING" | awk -v n="$(basename "$f")" -v s="$SIZE" '$4 == n && $3 == s { found = 1 } END { exit found ? 0 : 1 }' \
+              || { echo "::error::$(basename "$f") is not in the bucket with its size"; exit 1; }
+          done
+          echo "$(echo "$LISTING" | wc -l | tr -d ' ') backup files in the bucket"
+
+      # The files are safe in the bucket by now. What follows proves they can be used.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+
+      - name: Restore into a throwaway database and compare with production
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          TARGET_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          # An empty Supabase database on the runner: Postgres with the login service, which
+          # creates the auth tables. Nothing else of the stack is needed.
+          mkdir "$RUNNER_TEMP/stack" && cd "$RUNNER_TEMP/stack"
+          supabase init --force < /dev/null > /dev/null
+          sed -i 's/^major_version = .*/major_version = 17/' supabase/config.toml
+          supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit,postgrest,kong > /dev/null
+          cd "$GITHUB_WORKSPACE"
+          DIRECT_URL="$TARGET_DB_URL" DATABASE_URL="$TARGET_DB_URL" npm run -w packages/db migrate:deploy
+
+          # From the encrypted files, the ones that were uploaded.
+          for kind in public auth; do
+            printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback \
+              --passphrase-fd 0 --decrypt dump/sieamb-prod-"$kind"-*.dump.gpg > "$RUNNER_TEMP/$kind.dump"
+          done
+          packages/db/scripts/restore.sh load "$RUNNER_TEMP/public.dump" "$RUNNER_TEMP/auth.dump"
+          rm -f "$RUNNER_TEMP/public.dump" "$RUNNER_TEMP/auth.dump"
+          packages/db/scripts/restore.sh counts "$TARGET_DB_URL" > "$RUNNER_TEMP/counts-restored.txt"
+          packages/db/scripts/restore.sh compare "$RUNNER_TEMP/counts-before.txt" "$RUNNER_TEMP/counts-after.txt" "$RUNNER_TEMP/counts-restored.txt" \
+            || { echo "::error::The backup was uploaded, and restoring it does not give back what production has"; exit 1; }

@@ -1,16 +1,20 @@
 # SIEAmB — Current Status
 
-> Last updated: 2026-11-19. Update this file whenever something meaningful changes.
+> Last updated: 2026-12-01. Update this file whenever something meaningful changes.
 > Decisions: `docs/adr/` (001 to 010). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
 > The long narrative this file had until 2026-11-17 is kept, word for word, at the end of HISTORY.md.
 
 ## In short
 
-The II SIEAmB site is live at https://sieamb.org with the public pages, registration and payment. The submission system (accounts, papers, the organisers' panel, announcements) is finished and tested on https://dev.sieamb.org and **waits for Rodrigo's go to reach production**. That release is prepared as the draft pull request **#274**, with a production backup taken on 2026-11-17. **Plan (Rodrigo, 2026-11-17 night): release on the evening of 2026-11-18**, after the team has tested on dev during the day and after more manual testing. Not before, and not without his word that evening.
+The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
-**Changed on 2026-11-19:** testing on a real phone, Rodrigo found that an account could send a paper with nothing but an e-mail. He decided that a person is identified by a document (CPF or passport with its country) at sign-up and on every author line of a paper (ADR-010, issue #342, five parts: #343 to #347). **The release waits for that work**, for a hands-on pass on dev after it, and for his word. The edital says nothing about a document for co-authors: the committee should be told before the form asks.
+**Before that release:** testing on a real phone, Rodrigo found that an account could send a paper with nothing but an e-mail. He decided that a person is identified by a document (CPF or passport with its country) at sign-up and on every author line of a paper (ADR-010, issue #342, five parts: #343 to #347). That work went out with the release. The edital says nothing about a document for co-authors: the committee should be told.
+
+**Decided on 2026-11-27, not built:** the review will be blind for the reviewer (#372 to #376, ADR-011 to be written with the first change).
 
 ## What is where
+
+This table is the one place where the state of each part is kept; the README carries a summary and links here. "Live" means switched on and reachable in that environment. It does not by itself mean every path was checked there: what was checked in production after a release is written in the release section below.
 
 | | Production, https://sieamb.org (`main`) | Dev, https://dev.sieamb.org (`develop`) |
 |---|---|---|
@@ -18,14 +22,15 @@ The II SIEAmB site is live at https://sieamb.org with the public pages, registra
 | Registration form, saved to the database | Live | Live |
 | Payment by card and boleto (Mercado Pago), return page, pay later link | Live since 2026-11-16 | Sandbox |
 | E-mails: registration received, payment processing, confirmed, failed, reminders | Live since 2026-11-16 | Live |
-| Accounts, Minha área | Off | Live since 2026-11-17 |
-| Papers: send, change, withdraw, Meus trabalhos | Off | Live |
-| Reviewers: chosen per paper, "Trabalhos para avaliar" | Off | Live |
-| Organisers' panel: registrations, papers, people and roles, announcements, requests | Off | Live |
-| Notices in the site (bell) | Off | Live |
-| Background job on time, every 10 minutes | No: GitHub starts it, a few times a day (#273) | Yes: the database starts it |
+| Accounts, Minha área | Live since 2026-11-19 | Live since 2026-11-17 |
+| Papers: send, change, withdraw, Meus trabalhos | Live since 2026-11-19 | Live |
+| Reviewers: chosen per paper, "Trabalhos para avaliar" | Live since 2026-11-19 | Live |
+| Organisers' panel: registrations, papers, people and roles, announcements, requests | Live since 2026-11-19 | Live |
+| Notices in the site (bell) | Live since 2026-11-19 | Live |
+| Background job on time, every 10 minutes | Yes since 2026-11-19: the database starts it | Yes: the database starts it |
+| Review form, results, blind copy for reviewers, certificates, anais | Not built | Not built |
 
-"Off" means the two switches `VITE_ACCOUNTS_ENABLED` and `ACCOUNTS_ENABLED` are not set on Vercel Production and the migrations `20261117010000` to `20261118010000` have not run on `sieamb-prod`.
+A part is switched on per deployment by the two variables `VITE_ACCOUNTS_ENABLED` and `ACCOUNTS_ENABLED`; both are set on Vercel Production since 2026-11-19, and the migrations up to `20261119020000` have run on `sieamb-prod`.
 
 ## Live in production
 
@@ -35,14 +40,14 @@ The II SIEAmB site is live at https://sieamb.org with the public pages, registra
 - **Payment** (ADR-004): Mercado Pago Checkout Pro with the Orders API, account held by the Empresa Júnior de Engenharia Florestal - UFCG. Card and boleto, no Pix. Fee looked up on the server from the same table the page shows.
 - **E-mails** (ADR-005): Resend over SMTP as `inscricoes@sieamb.org`, replies to the committee's Gmail. Every e-mail is first a row in an outbox, sent at once and retried by the background job. Reminders are on: 1 and 3 days after registering, then 7 days and 1 day before the end of each fee lot, 08:00 to 20:00 only. The Resend plan was upgraded on 2026-11-17.
 
-## On dev, waiting for the release
+## The submission system (live on production and dev)
 
 Decisions in ADR-007 (accounts), ADR-008 (the rest) and ADR-010 (who a person is).
 
 - **Who a person is** (ADR-010): a CPF, a passport with its country, or both, read the same way in the browser, on the server and in the database. One account per document. Every author of a paper has one; the limits are counted per person; a co-author's place waits for the same e-mail and the same document.
 - **Accounts**: create with name, e-mail and document, choose the password after the link in the e-mail (where the document is confirmed or corrected), log in, forgotten password, Minha área with the papers first, the registration, the pay link and the profile. A registration with the same confirmed e-mail joins the account; one under another e-mail with the same CPF or passport is offered and joined by a link sent to that e-mail. Signing up on the way to a page continues to it. Password fields have a show and hide button.
 - **Papers**: rules in `submissionRules.json` (window 15/11/2026 to 18/01/2027, up to 5 authors, 3 papers as first author and 5 in any other place, 12 to 15 pages for an article and 4 to 6 for an expanded abstract, PDF or Word up to 10 MB). Authors are one ordered list with name and e-mail; any of them sends the paper; typing a name suggests people already in the system with the e-mail masked. Only whoever sent it changes or withdraws it; the other authors see and download it. The closing date is shown and does not lock; organisers close and reopen by a button.
-- **Review**: not blind. Organisers choose one reviewer or more per paper, never one of its authors. A paper with a reviewer is "em avaliação" and locked for its sender. The reviewer has `/:event/avaliacoes` with the file. **The review form is not built.**
+- **Review**: not blind as built today; blind for the reviewer is decided and not built (#372). Organisers choose one reviewer or more per paper, never one of its authors. A paper with a reviewer is "em avaliação" and locked for its sender. The reviewer has `/:event/avaliacoes` with the file. **The review form is not built.**
 - **Panel** `/:event/painel`: registrations (list, search, spreadsheet, manual registration, manual status with a reason, soft delete and restore, reminders one by one or to everyone who owes), papers (authors and their registration, reviewers, file, close and reopen), people and roles, announcements, requests to join a registration to an account. Every action is in `audit_logs`. Whatever is being processed shades its line and says "Processando…".
 - **Announcements** to everyone, the registered, the authors, the reviewers or the organisers: recorded, shown in the bell, and e-mailed in the same click for up to 40 seconds, the rest by the background job.
 - **Notices in the site**: bell in the top bar and `/:event/notificacoes`.
@@ -64,7 +69,7 @@ Nobody is shown a role above their own. Roles given to an address without an acc
 
 ## The release to production
 
-Prepared, not done. Rodrigo chose "prepare only" on 2026-11-17 and set the release for the evening of 2026-11-18, once the team has tested enough on dev. Whatever the testing of that day finds is fixed on dev first and joins the release. The steps, in order, are in the draft pull request **#274**:
+**Done on 2026-11-19**, with Rodrigo's go, after a rehearsal of the twelve migrations on `sieamb-prod` inside a transaction that was rolled back. In order: fresh backup (label `before-submissions-release-2026-11-19`), the twelve migrations, the private bucket `submissions`, the two Vault secrets, the two flags on Vercel Production, pull request #274 merged into `main` (630543a). Checked after: 15 registrations and 9 payments untouched, the 10-minute job answered 200 from sieamb.org, the public pages and the new forms open on desktop and iPhone profile with no error, and nothing was written as a test. Still to do: steps 7 and 8 below, and the one registration with a passport, whose country is stored as BR (unknown) and is to be corrected by hand in the panel. The steps as they were planned:
 
 1. Backup of `sieamb-prod`. One was taken on 2026-11-17 (label `before-submissions-release`); take a fresh one right before the release, since registrations and payments keep arriving.
 2. Twelve migrations, `20261117010000_accounts` to `20261119020000_save_submission`. They add, with one exception: `20261119010000_identity_documents` rewrites passport numbers already in `pre_registrations` to upper case without separators (format only). Count the passport registrations on production first: their country is BR, because the form never asked, and is read as "not known".
@@ -79,7 +84,12 @@ The 43 issues finished on dev close when that pull request reaches `main`.
 
 ## Waiting on Rodrigo
 
-- The go for the release above.
+- Paused on 2026-11-19 while the team and the authors use the live site. The owner account is set (step 7). Step 8 is partly done: eight reviewers were given Avaliador by e-mail; Najara (Administrador) and Thays (Organizador) are Rodrigo's to give in "Pessoas e papéis", unless he already did (one other invitation was waiting before the eight).
+- The one registration with a passport has its country stored as BR (unknown): correct it in the panel.
+- Check in the Resend dashboard that the eight invitations were delivered.
+- "Validate the passport number if filled contains the country code" (2026-11-19) was read as "a filled passport requires its country", which is enforced. Confirm that is what was meant.
+- The edital says nothing about co-authors' documents; Najara should know the form asks for them.
+- Open, low priority: #341 (panel tabs empty for a moment), #328 (hero buttons shift when the fonts arrive), a refusal on screen stays in Portuguese after switching language (not filed).
 - One real low-value payment and its refund, and sending the pay link to the people who registered before payments existed (#166). The R$ 30 boleto test and the R$ 70 card test are still to be refunded.
 - A boleto paid after its one-day order expires: is it credited? (#167)
 - The Vercel plan: Hobby forbids commercial use and caps functions at 12; we use 8 (#168).
@@ -106,9 +116,9 @@ Full record in `docs/adr/009-runtime-architecture.md`.
 - **Vercel** (team `sieamb`, project `sieamb`, Hobby): `main` is production, `develop` is dev, every pull request gets a preview. Eight functions under `api/v1/`, logic and tests in `packages/server`.
 - **Supabase**, two free projects in sa-east-1: `sieamb-prod` (ref `lmqprlysncmnozjrmrsb`) and `sieamb-dev` (ref `tasvpjomfncmrpdosqwm`, shared by dev, previews, local work and the automatic tests). Postgres, Auth, Storage. Row-level security on every table.
 - **Migrations**: hand-written SQL in `packages/db/prisma/migrations`, applied with `DIRECT_URL=<session pooler> npm run migrate:deploy -w @sieamb/db`. Check that the address is the database you mean before running it.
-- **Background job**: `POST /api/v1/payments/emails/deliver` with the site's `CRON_SECRET`. On dev the database starts it every 10 minutes (#273). On production that begins with the release; until then GitHub starts it, and GitHub runs a 10-minute schedule only a few times a day, so a failed e-mail or a due reminder can wait hours there. `email-sweep.yml` ("Run workflow") starts it by hand, and after the release stays as an hourly second line.
+- **Background job**: `POST /api/v1/payments/emails/deliver` with the site's `CRON_SECRET`. The database starts it every 10 minutes (#273), on dev and, since the release of 2026-11-19, on production. `email-sweep.yml` stays as an hourly second line and as the way to start it by hand ("Run workflow").
 - **Other scheduled jobs** (GitHub Actions): weekly encrypted backup of production (`db-backup.yml`, see `docs/db-backups.md`), keep-alive reads every 4 hours, a watchdog every 6 hours that restores a paused project.
-- **Switches**: `VITE_PAYMENTS_ENABLED` (Preview and Production); `VITE_ACCOUNTS_ENABLED` with `ACCOUNTS_ENABLED` (Preview only); `REMINDERS_ENABLED` (Production); `PAYMENTS_NOW` and `SUBMISSIONS_NOW` move the clock on previews only.
+- **Switches**: `VITE_PAYMENTS_ENABLED` (Preview and Production); `VITE_ACCOUNTS_ENABLED` with `ACCOUNTS_ENABLED` (Preview and, since 2026-11-19, Production); `REMINDERS_ENABLED` (Production); `PAYMENTS_NOW` and `SUBMISSIONS_NOW` move the clock on previews only.
 - **Secrets**: `.env.local` at the repository root is Rodrigo's vault, never committed. Vercel and GitHub hold their own copies. Nothing secret goes in an issue, a pull request or a migration.
 - **Domain**: `sieamb.org` at Cloudflare (registrar and DNS; e-mail routing forwards `inscricoes@` to the committee's Gmail).
 

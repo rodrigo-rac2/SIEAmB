@@ -37,7 +37,7 @@ O SIEAmB é um seminário internacional acadêmico. O site precisa de:
 - **Páginas institucionais**: sobre o evento, organização, áreas temáticas, datas, local, contato
 - **Sistema de avisos** (notícias do evento)
 - **Inscrições** de participantes, com pagamento por cartão ou boleto via Mercado Pago e e-mails de confirmação e lembrete
-- **Contas**, **submissão de trabalhos** e **avaliação** (a avaliação não é às cegas: a organização indica um ou mais avaliadores por trabalho)
+- **Contas**, **submissão de trabalhos** e **avaliação** (a organização indica um ou mais avaliadores por trabalho; a avaliação às cegas para o avaliador está decidida e ainda não construída, [#372](https://github.com/rodrigo-rac2/SIEAmB/issues/372))
 - **Painel da organização**: inscrições, trabalhos, pessoas e papéis, comunicados
 - **Certificados** e **anais** (ainda não construídos)
 
@@ -52,11 +52,11 @@ Somos os mantenedores deste projeto daqui pra frente — o código precisa ficar
 | Páginas públicas em 4 idiomas, duas edições | ✅ No ar | ✅ |
 | Inscrição gravada no banco | ✅ No ar | ✅ |
 | Pagamento (cartão e boleto, Mercado Pago) e e-mails | ✅ No ar desde 16/11/2026 | ✅ (sandbox) |
-| Contas, Minha área | ⏳ Desligado | ✅ desde 17/11/2026 |
-| Envio de trabalhos, avaliadores, painel da organização, comunicados, notificações | ⏳ Desligado | ✅ |
+| Contas, Minha área | ✅ No ar desde 19/11/2026 | ✅ desde 17/11/2026 |
+| Envio de trabalhos, avaliadores, painel da organização, comunicados, notificações | ✅ No ar desde 19/11/2026 | ✅ |
 | Formulário de avaliação, resultados, certificados, anais | Não construído | Não construído |
 
-O que está "desligado" em produção já está pronto e testado em desenvolvimento, e entra com o release preparado no PR [#274](https://github.com/rodrigo-rac2/SIEAmB/pull/274). O retrato atualizado fica em [.claude/context/STATUS.md](.claude/context/STATUS.md).
+Contas, trabalhos e painel entraram em produção com o release de 19/11/2026 (PR [#274](https://github.com/rodrigo-rac2/SIEAmB/pull/274)). Esta tabela é um resumo: o retrato completo e atualizado, parte por parte, fica em [.claude/context/STATUS.md](.claude/context/STATUS.md), e é lá que uma mudança de estado é registrada primeiro.
 
 **Stack:** React 18 + TypeScript + Vite (frontend) · funções da Vercel em `api/v1/` com a lógica em `packages/server` (não existe servidor Express) · Supabase (PostgreSQL, Auth para as contas, Storage para os arquivos) · Prisma só para o schema e as migrations · Resend por SMTP (e-mails) · Mercado Pago (pagamentos) · Vitest e Playwright (testes).
 
@@ -129,6 +129,7 @@ npm run test:e2e       # end-to-end (buida o site e testa no navegador)
 # 4. Checagens de qualidade (a CI roda isso em todo PR)
 npm run lint
 npm run typecheck
+npm run docs:links   # links e âncoras dos arquivos .md
 
 # 5. Build de produção + preview local
 npm run build
@@ -178,12 +179,12 @@ Regras práticas: a identidade da edição atual entra no `theme` do evento (nã
 
 ## Contas, trabalhos e painel da organização
 
-Prontos em desenvolvimento, ainda desligados em produção. Decisões em [ADR-007](docs/adr/007-accounts.md), [ADR-008](docs/adr/008-submissions-and-organisation.md) e [ADR-010](docs/adr/010-identity-by-document.md).
+No ar em produção desde 19/11/2026. Decisões em [ADR-007](docs/adr/007-accounts.md), [ADR-008](docs/adr/008-submissions-and-organisation.md) e [ADR-010](docs/adr/010-identity-by-document.md).
 
 - **Conta**: nome, e-mail e documento (CPF, passaporte com o país, ou os dois); a senha é escolhida depois do link de confirmação, na mesma tela em que a pessoa confere o documento. Cada documento tem uma única conta. A conta é opcional para se inscrever e obrigatória para enviar trabalho.
 - **Quem é cada pessoa** (ADR-010): o documento, não o e-mail. As regras de leitura (CPF com dígitos válidos, passaporte em maiúsculas e sem separadores, país escolhido de uma lista e nunca o Brasil) valem igual no navegador, no servidor e no banco.
 - **Trabalho**: os autores são uma lista ordenada com nome, e-mail e documento, e qualquer um deles envia. Os limites do edital são contados por pessoa (pelo e-mail ou pelo documento), não por e-mail. Um coautor sem conta vê o trabalho quando cria a conta com o mesmo e-mail e o mesmo documento; se o documento for outro, o trabalho fica aguardando até quem enviou salvar de novo. O documento de um autor só é mostrado a administradores. Só quem enviou altera ou retira. As regras (prazo, páginas, limites) estão em `packages/frontend/src/data/submissionRules.json`, lidas pela página e pelo servidor. O arquivo fica num bucket privado.
-- **Avaliação**: não é às cegas. A organização indica um ou mais avaliadores por trabalho, nunca um autor dele. O formulário de avaliação ainda não existe.
+- **Avaliação**: a organização indica um ou mais avaliadores por trabalho, nunca um autor dele. Hoje o avaliador vê o arquivo como foi enviado. Está decidido que a avaliação será às cegas para o avaliador ([#372](https://github.com/rodrigo-rac2/SIEAmB/issues/372), ainda não construída). O formulário de avaliação ainda não existe.
 - **Painel** em `/:edição/painel`: inscrições, trabalhos, pessoas e papéis, comunicados e pedidos.
 
 | | Dono(a) do site | Administrador | Organizador | Avaliador |

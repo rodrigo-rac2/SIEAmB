@@ -9,6 +9,7 @@ import {
   readDocument,
   type PersonDocument,
 } from '../core/document';
+import { deliverOutboxJob, type OutboxStore } from '../core/outbox';
 import { emailLocale } from '../payments/emailTemplates';
 import { json, readJsonObject, type Log } from '../payments/http';
 import { firstName, isSendableEmail, type Mailer } from '../payments/notifications';
@@ -28,6 +29,11 @@ export interface AccountDeps {
   auth: AuthGateway;
   /** Absent when no sender is configured: the request still answers, nothing is mailed. */
   mailer?: Mailer;
+  /**
+   * Where an e-mail is recorded before it is sent (#388), so one that fails is retried by
+   * the scheduled job and one that left can be found later. Absent: sent once, as before.
+   */
+  outbox?: OutboxStore;
   siteUrl: string;
   log: Log;
   now: () => Date;
@@ -93,7 +99,11 @@ async function eventFor(deps: AccountDeps, slug: unknown): Promise<EventRef | nu
 
 const site = (deps: AccountDeps) => deps.siteUrl.replace(/\/+$/, '');
 
-/** Never throws: an e-mail that fails is logged, and the person can ask again. */
+/**
+ * Never throws. The e-mail is recorded in the outbox and tried right away (#388): one that
+ * fails now is retried by the scheduled job, and the row stays as the record that it left.
+ * When it cannot be recorded it is still sent, once, because the link matters more than the record.
+ */
 async function send(
   deps: AccountDeps,
   kind: AccountEmailKind,
@@ -101,13 +111,31 @@ async function send(
   locale: string,
   data: Parameters<typeof renderAccountEmail>[2],
 ): Promise<void> {
-  if (!deps.mailer) return deps.log('account_email_skipped', { kind, reason: 'no_mailer' });
+  const mailer = deps.mailer;
+  if (!mailer) return deps.log('account_email_skipped', { kind, reason: 'no_mailer' });
   if (!isSendableEmail(to)) return deps.log('account_email_skipped', { kind, reason: 'test_address' });
+  const mail = { to, ...renderAccountEmail(kind, locale, data) };
+  if (deps.outbox) {
+    try {
+      const now = deps.now();
+      // The key says which kind and when, never the address: the row already has it.
+      const dedupeKey = `account-${kind}:${sha256(`${deps.pepper}:${to}`).slice(0, 16)}:${now.getTime()}`;
+      const job = await deps.outbox.enqueueOutbox({ ...mail, dedupeKey });
+      // Null: the very same e-mail was recorded this instant, and that one is being sent.
+      if (!job) return deps.log('account_email_skipped', { kind, reason: 'duplicate' });
+      const outcome = await deliverOutboxJob(job, { outbox: deps.outbox, mailer, log: deps.log }, now);
+      if (outcome === 'sent') return deps.log('account_email_sent', { kind, emailId: job.id });
+      // Recorded and not sent: the scheduled job tries again.
+      return deps.log('account_email_failed', { kind, emailId: job.id, outcome, retry: true });
+    } catch (error) {
+      deps.log('account_email_unrecorded', { kind, error: error instanceof Error ? error.name : 'unknown' });
+    }
+  }
   try {
-    await deps.mailer.send({ to, ...renderAccountEmail(kind, locale, data) });
+    await mailer.send(mail);
     deps.log('account_email_sent', { kind });
   } catch (error) {
-    deps.log('account_email_failed', { kind, error: error instanceof Error ? error.name : 'unknown' });
+    deps.log('account_email_failed', { kind, error: error instanceof Error ? error.name : 'unknown', retry: false });
   }
 }
 
