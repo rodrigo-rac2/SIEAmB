@@ -6,6 +6,9 @@ name: DB backup
 # which nobody outside can list or download (#379; until then the files were
 # assets of a release of this public repository, #145). Restore steps:
 # docs/db-backups.md.
+# After the upload, the same files are restored into a throwaway database on the
+# runner and every table's row count is compared with production (#389): a backup
+# that cannot be restored fails the run instead of being found out on the bad day.
 on:
   schedule:
     - cron: '0 6 * * 0' # Sundays 06:00 UTC (03:00 Brasília)
@@ -22,8 +25,10 @@ permissions:
 jobs:
   backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install PostgreSQL 17 client (pg_dump must be >= the server version)
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
@@ -46,11 +51,14 @@ jobs:
           SAFE_LABEL=$(printf '%s' "${LABEL:-}" | tr -c 'a-zA-Z0-9-' '-' | tr '[:upper:]' '[:lower:]' | sed -E 's/-+/-/g; s/^-|-$//g')
           [ -n "$SAFE_LABEL" ] && STAMP="$STAMP-$SAFE_LABEL"
           mkdir -p dump
+          # Row counts on both sides of the dump, for the restore test at the end. Numbers only.
+          packages/db/scripts/restore.sh counts "$DB_URL" > "$RUNNER_TEMP/counts-before.txt"
           pg_dump "$DB_URL" --schema=public --no-owner --no-privileges --format=custom \
             --file "dump/sieamb-prod-public-$STAMP.dump"
           pg_dump "$DB_URL" --data-only --no-owner --no-privileges --format=custom \
             --table=auth.users --table=auth.identities \
             --file "dump/sieamb-prod-auth-$STAMP.dump"
+          packages/db/scripts/restore.sh counts "$DB_URL" > "$RUNNER_TEMP/counts-after.txt"
           ls -la dump
           pg_restore --list "dump/sieamb-prod-public-$STAMP.dump" | grep -c "TABLE DATA" | xargs -I{} echo "{} tables with data"
 
@@ -106,3 +114,40 @@ jobs:
               || { echo "::error::$(basename "$f") is not in the bucket with its size"; exit 1; }
           done
           echo "$(echo "$LISTING" | wc -l | tr -d ' ') backup files in the bucket"
+
+      # The files are safe in the bucket by now. What follows proves they can be used.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+
+      - name: Restore into a throwaway database and compare with production
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          TARGET_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          # An empty Supabase database on the runner: Postgres with the login service, which
+          # creates the auth tables. Nothing else of the stack is needed.
+          mkdir "$RUNNER_TEMP/stack" && cd "$RUNNER_TEMP/stack"
+          supabase init --force < /dev/null > /dev/null
+          sed -i 's/^major_version = .*/major_version = 17/' supabase/config.toml
+          supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit,postgrest,kong > /dev/null
+          cd "$GITHUB_WORKSPACE"
+          DIRECT_URL="$TARGET_DB_URL" DATABASE_URL="$TARGET_DB_URL" npm run -w packages/db migrate:deploy
+
+          # From the encrypted files, the ones that were uploaded.
+          for kind in public auth; do
+            printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback \
+              --passphrase-fd 0 --decrypt dump/sieamb-prod-"$kind"-*.dump.gpg > "$RUNNER_TEMP/$kind.dump"
+          done
+          packages/db/scripts/restore.sh load "$RUNNER_TEMP/public.dump" "$RUNNER_TEMP/auth.dump"
+          rm -f "$RUNNER_TEMP/public.dump" "$RUNNER_TEMP/auth.dump"
+          packages/db/scripts/restore.sh counts "$TARGET_DB_URL" > "$RUNNER_TEMP/counts-restored.txt"
+          packages/db/scripts/restore.sh compare "$RUNNER_TEMP/counts-before.txt" "$RUNNER_TEMP/counts-after.txt" "$RUNNER_TEMP/counts-restored.txt" \
+            || { echo "::error::The backup was uploaded, and restoring it does not give back what production has"; exit 1; }
