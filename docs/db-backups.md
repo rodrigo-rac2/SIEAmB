@@ -34,32 +34,21 @@ On a new or empty project, create the schema with the migrations first. They als
 
 ```bash
 DIRECT_URL="$TARGET_DB_URL" npm run -w packages/db migrate:deploy
-
-# The migrations already filled their own history table, so leave it out of the load.
-pg_restore --list public.dump | grep -v '_prisma_migrations' > public.list
-pg_restore --no-owner --no-privileges --data-only -L public.list -f public.sql public.dump
-pg_restore --no-owner --no-privileges --data-only -f auth.sql auth.dump
-
-for f in public.sql auth.sql; do
-  psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -o /dev/null \
-    -c 'SET session_replication_role = replica' -f "$f"
-done
-```
-
-`SET session_replication_role = replica` switches off the foreign key checks and the triggers for that session only. Without it the load fails: the tables come in alphabetical order, so `payments` arrives before the `pre_registrations` it points at, and nine tables are left empty. It also keeps the `auth.users` trigger from writing a second copy of each user. Each file loads in one transaction, so a failure leaves nothing behind.
-
-Afterwards, check the result:
-
-```bash
+TARGET_DB_URL="$TARGET_DB_URL" packages/db/scripts/restore.sh load public.dump auth.dump
 DIRECT_URL="$TARGET_DB_URL" npm run -w packages/db migrate:status   # "Database schema is up to date!"
-psql "$TARGET_DB_URL" -Atc "select count(*) from auth.users; select count(*) from public.users;"   # the same number
 ```
 
-Delete `public.dump`, `auth.dump`, `public.sql` and `auth.sql` when done. They hold personal data in plain form.
+`restore.sh` refuses a target that already has users or registrations. It leaves the migrations' own history table out, loads each dump in one transaction with the foreign key checks and the triggers off for that session (`session_replication_role = replica`), and then checks what the load skipped: no row pointing at a missing one, and every login with its profile. The reasons are written in the script. It needs `psql` and `pg_restore` 17 or newer.
 
-### Last tested
+Delete `public.dump` and `auth.dump` when done. They hold personal data in plain form.
 
-2026-12-01: the backup of that day was downloaded from the bucket, decrypted and loaded into an empty local Supabase database (Postgres 17, `supabase start`) with the steps above. The row count of every table matched production, no foreign key was left pointing at a missing row, and `migrate:status` reported the schema up to date. Repeat the test after any change to the workflow or to how the dumps are made.
+### Tested on every backup
+
+After uploading, the workflow restores the files it has just made into an empty Supabase database on the runner, with these same commands, and compares the row count of every table with production. A backup that does not restore fails the run (#389). The files are already in the bucket by then, so a failed test never costs a backup.
+
+### First test, by hand
+
+2026-12-01: the backup of that day was downloaded from the bucket, decrypted and loaded into an empty local Supabase database (Postgres 17, `supabase start`) with the steps above. The row count of every table matched production, no foreign key was left pointing at a missing row, and `migrate:status` reported the schema up to date.
 
 ## Paused projects
 
