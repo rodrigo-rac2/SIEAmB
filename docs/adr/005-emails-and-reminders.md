@@ -24,6 +24,7 @@ People registered and heard nothing back, and the ones who registered before pay
 9. **`inscricoes@sieamb.org` also receives**: Cloudflare Email Routing forwards it to the committee's Gmail, so an answer sent to the address itself is not lost.
 10. **Texts in the four languages of the site** (`emailTemplates.ts`), in the language the person registered in. Dates are written day first in every language.
 11. **Our own test registrations are never mailed**: `e2e+…@sieamb.org` and the domains reserved for examples.
+12. **The account e-mails go through the general outbox too** (2026-12-01, #388): sign-up confirmation, "you already have an account", new password and joining a registration. They used to be sent once, straight from the request, with no row. A participant reported two confirmation links that never arrived and there was nothing to check. Now each is a row of `outbox_emails`, tried right away and retried by the background job. The link stays in the row only until the e-mail leaves. If the row cannot be written, the e-mail is still sent once.
 
 ## Consequences
 

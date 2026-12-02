@@ -1,3 +1,5 @@
+import { RestClient } from '../core/rest';
+import { SupabaseOutbox } from '../core/supabaseOutbox';
 import type { Log } from '../payments/http';
 import { createSmtpMailer, smtpSettings } from '../payments/mailer';
 import { siteOrigin } from '../payments/runtime';
@@ -24,6 +26,8 @@ export function accountRuntime(env: Env = process.env): AccountDeps | null {
     store: new SupabaseAccountStore(url, key),
     auth: new SupabaseAuthGateway(url, key),
     mailer: settings ? createSmtpMailer(settings) : undefined,
+    // Account e-mails are recorded before they are sent, like every other e-mail (#388).
+    outbox: new SupabaseOutbox(new RestClient(url, key)),
     siteUrl: siteOrigin(env),
     log,
     now: () => new Date(),

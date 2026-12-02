@@ -9,8 +9,7 @@ Resend over SMTP, as `inscricoes@sieamb.org` (ADR-005). There are three kinds, a
 | Kind | Examples | Where the trace is |
 |---|---|---|
 | Registration and payment | registration received, payment processing, confirmed, failed, reminders | table `payment_emails` (`kind`, `status`, `attempts`, `last_error`, `sent_at`) |
-| Everything else the site announces | paper received, reviewer chosen, account changed, announcements | table `outbox_emails` (`to_email`, `subject`, `status`, `attempts`, `last_error`, `sent_at`) |
-| Account e-mails | sign-up confirmation, forgotten password | **no row**. Only the function log on Vercel (`account_email_sent`, `account_email_failed`) and the Resend dashboard |
+| Everything else the site sends | paper received, reviewer chosen, account changed, announcements, and the account e-mails: sign-up confirmation, "you already have an account", new password, joining a registration (since #388) | table `outbox_emails` (`to_email`, `subject`, `status`, `attempts`, `last_error`, `sent_at`) |
 
 `status` is `PENDING`, `SENT` or `SKIPPED`. A `PENDING` row is tried again by the background job, up to 6 times, with a 2-minute lock between tries. The job is started by the database every 10 minutes, and by `email-sweep.yml` every hour as a second line.
 
@@ -23,7 +22,7 @@ Resend over SMTP, as `inscricoes@sieamb.org` (ADR-005). There are three kinds, a
    - No row: the event that writes it did not happen. Go back to the registration, payment or paper.
    - `PENDING` with `last_error`: the send is failing. Read the error; see "E-mails are piling up".
    - `SENT`: it left the site. Go to step 4.
-3. **Account e-mail:** there is no row to read. Go to step 4. The person can ask for a new confirmation link themselves by signing up again with the same address.
+3. **Account e-mail** (sign-up confirmation, new password): it is a row of `outbox_emails` like the others, so step 2 applies. The key starts with `account-confirm:`, `account-exists:`, `account-recovery:` or `account-link:`. No row at all for a sign-up means the request was refused before the e-mail (too many attempts, a document that already has an account) or the sign-up itself failed (`account_signup_failed` in the function log). The person can ask for a new confirmation link themselves by signing up again with the same address. Sign-ups from before #388 left no row.
 4. **Resend dashboard** (Emails, search by the address): `delivered` means the person's server took it, so ask them to check spam and any filter of their institution; `bounced` or `complained` says why; missing means it never reached Resend.
 5. If institutional addresses keep losing mail, check the domain's records (below).
 
