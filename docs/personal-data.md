@@ -36,9 +36,8 @@ Public pages also name the committee and speakers, with photo and affiliation, a
 | **Vercel** (the site and its functions) | Requests in transit and the function logs. The logs are meant to carry event names and ids, not documents; check a new log line against that before merging it |
 | **Resend** (e-mail) | Address, subject and text of every e-mail sent |
 | **Mercado Pago** (payment) | What the payer types there: name, e-mail, document, card or boleto data. The account is held by the Empresa Júnior de Engenharia Florestal - UFCG |
-| **Cloudflare** (domain; forwards `inscricoes@sieamb.org` to the committee's Gmail) | The replies people send |
+| **Cloudflare** (domain; forwards `inscricoes@sieamb.org` to the committee's Gmail; private R2 bucket for the backups) | The replies people send. The weekly backup of production, encrypted before it leaves GitHub Actions (see [db-backups.md](db-backups.md)) |
 | **The committee's Gmail** | Those replies, and the notices the site sends to organisers |
-| **GitHub** (this repository, public) | The weekly backup of production, encrypted, as files of a release. See #379 |
 | **Spreadsheets exported from the panel** | Whatever the organiser who exported them keeps on their computer |
 
 ## Who sees what, in the site
@@ -85,5 +84,4 @@ These are not decided, and the page should change when they are:
 - **No contact named for data requests** (the "encarregado" of the LGPD). UFCG may already have one.
 - **No retention period.** How long registrations, documents and papers are kept after the event, and what the anais need for good.
 - **Co-authors' documents** are given by whoever sends the paper, not by the co-authors themselves, and the edital does not mention it.
-- **Backups on a public release**, encrypted (#379).
 - **One person holds every access.**
