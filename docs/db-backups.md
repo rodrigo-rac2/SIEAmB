@@ -1,5 +1,7 @@
 # Database backups
 
+> One of the [runbooks](runbooks/README.md).
+
 `.github/workflows/db-backup.yml` dumps the production database (`sieamb-prod`) every Sunday at 06:00 UTC: the `public` schema with its data, plus the `auth.users` and `auth.identities` rows. Each dump is encrypted with the `BACKUP_PASSPHRASE` repository secret (gpg, AES256) and uploaded to a private Cloudflare R2 bucket (#379). The bucket cannot be listed or read without its access key, so the files are protected twice: by the bucket and by the passphrase. Keep a copy of the passphrase outside GitHub, because a secret can't be read back once it's saved.
 
 The workflow needs four repository secrets: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (an R2 API token with "Object Read & Write" on that bucket only). Rodrigo keeps the same four in `.env.local`. A run fails, loudly, if one is missing or if a file is not in the bucket afterwards.

@@ -2,6 +2,12 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-01 — An account fixed by hand on production, the docs caught up with the release
+
+- A participant wrote that the confirmation link never arrived at an institutional address and that a second try was refused for the CPF. Read on production: the person had meanwhile created a confirmed account with another address, sent paper nº 3 and joined the registration to it. Removed by hand, with Rodrigo's go: the unconfirmed leftover account (login, `users` row, pending sign-up document). Then, at the person's request, the account's e-mail was changed to the institutional address the way the owner action `account-update` does it (login, `users`, author lines, audit line under the owner, notice to the old address through the outbox, sent at 13:30 UTC).
+- E-mail health read from the database: 30 outbox and 75 payment e-mails sent, none failed. Sign-up confirmations leave no row, and the Resend key at hand only sends, so their delivery can only be seen in the Resend dashboard. `sieamb.org` has no DMARC record.
+- An outside review of the documentation was checked against the repository. Real: the README and this project's STATUS.md still showed accounts, papers and the panel as off in production (#378, fixed here), and the encrypted backups sit on a public release (#379). Filed as well: runbooks (#380), personal data and LGPD page (#381), link check in CI (#382).
+
 ## 2026-11-18 and 19 — Cross-browser tests, identity by document, release to production
 
 - **First paint and browsers (11-18):** public content is read synchronously, so no empty first frame (#329, #331); the pipeline runs on Chromium, Firefox, WebKit, Pixel 7 and iPhone 14 inside the Playwright container image (#332, #337); the 2025 archive no longer asks for submission rules (#339).
