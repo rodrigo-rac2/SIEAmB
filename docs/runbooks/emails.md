@@ -42,4 +42,4 @@ Resend over SMTP, as `inscricoes@sieamb.org` (ADR-005). There are three kinds, a
 
 ## The domain's records
 
-`sieamb.org` is at Cloudflare. For Resend it needs the DKIM key at `resend._domainkey` and the MX and SPF records of `send.sieamb.org`, exactly as the Resend dashboard lists them under Domains, where the domain must read "verified". A DMARC record at `_dmarc.sieamb.org` is expected by many institutional mail servers; on 2026-12-01 there was none.
+`sieamb.org` is at Cloudflare. For Resend it needs the DKIM key at `resend._domainkey`, the MX and SPF records of `send.sieamb.org`, and a DMARC policy at `_dmarc` (`v=DMARC1; p=none` since 2026-12-01, #392; none of these records is proxied), exactly as the Resend dashboard lists them under Domains, where the domain must read "verified". Many institutional mail servers expect the DMARC record; until 2026-12-01 there was none.
