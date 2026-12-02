@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderAccountEmail, maskEmail } from './emails';
+import { deliverDueOutbox } from '../core/outbox';
 import { EMAIL_LOCALES } from '../payments/emailTemplates';
 import {
   LIMITS,
@@ -1069,6 +1070,103 @@ describe('account e-mails', () => {
     expect(maskEmail('a@b.co')).toBe('a•••@b.co');
     expect(maskEmail('not-an-address')).toBe('•••');
     expect(maskEmail('@x.com')).toBe('•••');
+  });
+});
+
+describe('account e-mails are recorded before they are sent (#388)', () => {
+  const signup = (email = 'nova.pessoa@ufcg.edu.br') =>
+    call('POST', 'signup', {
+      body: { email, fullName: 'Nova Pessoa', cpf: '390.533.447-05', locale: 'pt-BR', eventSlug: '2027' },
+    });
+
+  it('keeps a row that says the confirmation left, without the link and without the address in the key', async () => {
+    const { deps, outbox, sent, logs } = setup();
+    expect((await handleAccount(signup(), 'signup', deps)).status).toBe(202);
+    expect(sent).toHaveLength(1);
+    expect(outbox.rows).toHaveLength(1);
+    const row = outbox.rows[0]!;
+    expect(row).toMatchObject({ to: 'nova.pessoa@ufcg.edu.br', status: 'SENT', attempts: 1, text: null, html: null });
+    expect(row.subject).toContain('Confirme seu e-mail');
+    expect(row.dedupeKey).toMatch(/^account-confirm:[0-9a-f]{16}:\d+$/);
+    expect(row.dedupeKey).not.toContain('nova');
+    expect(logs.find((l) => l.event === 'account_email_sent')?.data).toEqual({ kind: 'confirm', emailId: row.id });
+  });
+
+  it('keeps the e-mail when the mail server is down, and the scheduled job delivers the same link later', async () => {
+    const { deps, outbox, sent, logs, smtp, mailer } = setup({ failSends: true });
+    // The form answers the same: it cannot be used to learn anything.
+    expect((await handleAccount(signup(), 'signup', deps)).status).toBe(202);
+    expect(sent).toHaveLength(0);
+    const row = outbox.rows[0]!;
+    expect(row).toMatchObject({ status: 'PENDING', attempts: 1, lastError: 'Error', lockedUntil: null });
+    expect(row.text).toContain('token_hash=hash-for-nova.pessoa%40ufcg.edu.br');
+    expect(logs.find((l) => l.event === 'account_email_failed')?.data).toMatchObject({ kind: 'confirm', retry: true });
+
+    smtp.down = false;
+    const sweep = await deliverDueOutbox({ outbox, mailer, log: deps.log }, new Date(NOW.getTime() + 10 * 60_000));
+    expect(sweep).toMatchObject({ due: 1, sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('nova.pessoa@ufcg.edu.br');
+    expect(sent[0]!.text).toContain('token_hash=hash-for-nova.pessoa%40ufcg.edu.br');
+    expect(outbox.rows[0]).toMatchObject({ status: 'SENT', attempts: 2, text: null });
+  });
+
+  it('still sends when the e-mail cannot be recorded, and says so in the log', async () => {
+    const { deps, outbox, sent, logs } = setup({ failOutbox: true });
+    expect((await handleAccount(signup(), 'signup', deps)).status).toBe(202);
+    expect(outbox.rows).toHaveLength(0);
+    expect(sent).toHaveLength(1);
+    expect(logs.some((l) => l.event === 'account_email_unrecorded')).toBe(true);
+    expect(logs.some((l) => l.event === 'account_email_sent')).toBe(true);
+  });
+
+  it('answers the same, and logs that nothing will retry, when neither the record nor the send works', async () => {
+    const { deps, logs } = setup({ failOutbox: true, failSends: true });
+    expect((await handleAccount(signup(), 'signup', deps)).status).toBe(202);
+    expect(logs.find((l) => l.event === 'account_email_failed')?.data).toMatchObject({ kind: 'confirm', retry: false });
+  });
+
+  it('sends once, as before, on a deployment without the outbox', async () => {
+    const { deps, outbox, sent } = setup({ noOutbox: true });
+    await handleAccount(signup(), 'signup', deps);
+    expect(sent).toHaveLength(1);
+    expect(outbox.rows).toHaveLength(0);
+  });
+
+  it('records nothing for a test address or without a mail sender', async () => {
+    const test = setup();
+    await handleAccount(signup('e2e+run1-a@sieamb.org'), 'signup', test.deps);
+    expect(test.outbox.rows).toHaveLength(0);
+    expect(test.sent).toHaveLength(0);
+
+    const noMailer = setup({ noMailer: true });
+    await handleAccount(signup(), 'signup', noMailer.deps);
+    expect(noMailer.outbox.rows).toHaveLength(0);
+    expect(noMailer.logs.find((l) => l.event === 'account_email_skipped')?.data).toEqual({ kind: 'confirm', reason: 'no_mailer' });
+  });
+
+  it('records the "you already have an account" and the new password e-mails too, each under its own kind', async () => {
+    const { deps, auth, outbox, sent } = setup();
+    auth.accounts.set('nova.pessoa@ufcg.edu.br', true);
+    await handleAccount(signup(), 'signup', deps);
+    await handleAccount(call('POST', 'recover', { body: { email: 'nova.pessoa@ufcg.edu.br', eventSlug: '2027' } }), 'recover', deps);
+    expect(sent).toHaveLength(2);
+    expect(outbox.rows.map((r) => r.dedupeKey.split(':')[0])).toEqual(['account-exists', 'account-recovery']);
+    expect(outbox.rows.every((r) => r.status === 'SENT' && r.text === null)).toBe(true);
+  });
+
+  it('does not let two asks in the same instant hide each other across kinds or people', async () => {
+    const { deps, outbox, sent } = setup();
+    await handleAccount(signup('a.pessoa@ufcg.edu.br'), 'signup', deps);
+    await handleAccount(
+      call('POST', 'signup', {
+        body: { email: 'b.pessoa@ufcg.edu.br', fullName: 'Outra Pessoa', cpf: cpfFrom('111222333'), locale: 'pt-BR', eventSlug: '2027' },
+      }),
+      'signup',
+      deps,
+    );
+    expect(sent.map((m) => m.to)).toEqual(['a.pessoa@ufcg.edu.br', 'b.pessoa@ufcg.edu.br']);
+    expect(new Set(outbox.rows.map((r) => r.dedupeKey)).size).toBe(2);
   });
 });
 

@@ -1,6 +1,7 @@
 // Test helpers for the account handlers. Not imported by runtime code.
 import type { PersonDocument } from '../core/document';
 import type { Mailer, OutgoingMail } from '../payments/notifications';
+import { FakeOutbox } from '../submissions/testing';
 import type { AuthGateway, AuthUser, SignupStart } from './auth';
 import type { AccountDeps } from './handlers';
 import {
@@ -273,14 +274,22 @@ export class FakeAuth implements AuthGateway {
 
 export const USER: AuthUser = { id: 'user-1', email: 'maria@ufcg.edu.br', emailConfirmed: true };
 
-export function setup(options: { failSends?: boolean; noMailer?: boolean } = {}) {
+export function setup(options: { failSends?: boolean; noMailer?: boolean; noOutbox?: boolean; failOutbox?: boolean } = {}) {
   const store = new FakeAccountStore();
   const auth = new FakeAuth();
+  const outbox = new FakeOutbox();
+  if (options.failOutbox) {
+    outbox.enqueueOutbox = async () => {
+      throw new Error('db down');
+    };
+  }
   const sent: OutgoingMail[] = [];
   const logs: { event: string; data: Record<string, unknown> }[] = [];
+  /** Flip to make the mail server recover or fail in the middle of a test. */
+  const smtp = { down: Boolean(options.failSends) };
   const mailer: Mailer = {
     async send(mail) {
-      if (options.failSends) throw new Error('smtp down');
+      if (smtp.down) throw new Error('smtp down');
       sent.push(mail);
     },
   };
@@ -288,12 +297,13 @@ export function setup(options: { failSends?: boolean; noMailer?: boolean } = {})
     store,
     auth,
     mailer: options.noMailer ? undefined : mailer,
+    outbox: options.noOutbox ? undefined : outbox,
     siteUrl: 'https://dev.sieamb.org/',
     log: (event, data) => logs.push({ event, data }),
     now: () => NOW,
     pepper: 'test-pepper',
   };
-  return { store, auth, sent, logs, deps };
+  return { store, auth, outbox, sent, logs, smtp, mailer, deps };
 }
 
 export function call(
