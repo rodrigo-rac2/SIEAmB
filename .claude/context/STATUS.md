@@ -1,12 +1,14 @@
 # SIEAmB — Current Status
 
-> Last updated: 2026-12-01. Update this file whenever something meaningful changes.
+> Last updated: 2026-12-06. Update this file whenever something meaningful changes.
 > Decisions: `docs/adr/` (001 to 010). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
 > The long narrative this file had until 2026-11-17 is kept, word for word, at the end of HISTORY.md.
 
 ## In short
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
+
+**Release of 2026-12-06** (pull request #400): the people list of the panel marks accounts whose e-mail was never confirmed and lets an Administrador or the owner send the confirmation link again (#398). The same day the links sent by e-mail went from lasting 1 hour to 24 hours.
 
 **Release of 2026-12-01** (pull request #393): the production backups left the public repository for a private bucket and each one is restored and compared with production, and the account e-mails (sign-up confirmation, new password) go through the outbox with a record and a retry. Some checks of that release were left for the next day: #394.
 
@@ -83,6 +85,15 @@ Nobody is shown a role above their own. Roles given to an address without an acc
 8. As owner, Rodrigo gives the roles by e-mail in "Pessoas e papéis": Najara Administrador, Thays Organizador, the reviewers Avaliador. Each person creates their own account with that address and their own document (CPF or passport). No temporary password is needed.
 
 The 43 issues finished on dev close when that pull request reaches `main`.
+
+### Release of 2026-12-06 (pull request #400, `39fb7c2`)
+
+No migrations and no new variables. Before the merge: a backup of production with the label `before-398-2026-12-06`, and the four required checks green. After the merge: `/version.json` showed `39fb7c2`; the public pages, the form, the login and the panel answered; the new action refused a visitor (401); the counts were the same before and after (37 registrations, 30 payments, 22 accounts, 5 papers, 10 roles). Not checked: the new button clicked by hand on production, because no account was left unconfirmed.
+
+What it changed:
+
+- **Pessoas** (#398): "E-mail não confirmado" in red under the person, for everyone who sees the list, and "Reenviar link de confirmação" for an Administrador or the owner (`account-confirm-link`, recorded in `audit_logs`). Whether an e-mail is confirmed is read from Supabase Auth.
+- **Links by e-mail last 24 hours** (`mailer_otp_exp`, set on `sieamb-prod` and `sieamb-dev`, not in the code). It was 1 hour, and a person who opened the e-mail two hours later was told the link was no longer valid. 24 hours is the most Supabase allows; the new-password link follows the same setting.
 
 ### Release of 2026-12-01 (pull request #393, `c5d14cc`)
 
