@@ -80,6 +80,13 @@
   font-size: var(--text-sm);
 }
 
+/* Something about the line that needs attention, such as an e-mail that was never confirmed (#398). */
+.panel__flag {
+  color: var(--color-error, #c62828);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .panel__row-actions {
   display: flex;
   flex-wrap: wrap;

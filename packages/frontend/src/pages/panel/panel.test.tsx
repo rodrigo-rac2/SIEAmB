@@ -986,6 +986,48 @@ describe('people tab', () => {
     expect(within(dono).queryByRole('button', { name: /Editar os dados|Enviar link/ })).not.toBeInTheDocument();
   });
 
+  it('marks an account whose e-mail is not confirmed and resends the link only after confirming (#398)', async () => {
+    const data = members();
+    data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, unconfirmed: true } : { ...a, unconfirmed: false }));
+    const calls = stubApi({ members: data, 'account-confirm-link': { body: { ok: true, queued: true } } });
+    panel('people');
+    const pessoa = await row('Pessoa Comum');
+    expect(within(pessoa).getByTestId('account-unconfirmed')).toHaveTextContent('E-mail não confirmado');
+    // Nobody else is marked, and nobody else is offered the link.
+    expect(screen.getAllByTestId('account-unconfirmed')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Reenviar link de confirmação/ })).toHaveLength(1);
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Reenviar link de confirmação a Pessoa Comum' }));
+    expect(pessoa).toHaveTextContent('Reenviar a pessoa@ufrn.br o link para confirmar o e-mail?');
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Cancelar' }));
+    expect(calls.some((c) => c.url.endsWith('account-confirm-link'))).toBe(false);
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Reenviar link de confirmação a Pessoa Comum' }));
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Sim, enviar' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Link enviado para pessoa@ufrn.br.');
+    expect(calls.find((c) => c.url.endsWith('account-confirm-link'))!.body).toEqual({ eventSlug: '2027', userId: 'u5' });
+    // The new-password link was not the one sent.
+    expect(calls.some((c) => c.url.endsWith('account-password-link'))).toBe(false);
+  });
+
+  it('shows the mark to an organiser, who is offered no link, and says why when the e-mail was confirmed meanwhile (#398)', async () => {
+    const asOrganiser = members('ORGANIZER');
+    asOrganiser.body.accounts = asOrganiser.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, unconfirmed: true } : a));
+    stubApi({ members: asOrganiser });
+    const view = panel('people');
+    const pessoa = await row('Pessoa Comum');
+    expect(within(pessoa).getByTestId('account-unconfirmed')).toBeInTheDocument();
+    expect(within(pessoa).queryByRole('button', { name: /Reenviar link de confirmação/ })).not.toBeInTheDocument();
+    view.unmount();
+
+    const asAdmin = members();
+    asAdmin.body.accounts = asAdmin.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, unconfirmed: true } : a));
+    stubApi({ members: asAdmin, 'account-confirm-link': { status: 409, body: { error: 'already_confirmed' } } });
+    panel('people');
+    const again = await row('Pessoa Comum');
+    await userEvent.click(within(again).getByRole('button', { name: 'Reenviar link de confirmação a Pessoa Comum' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Sim, enviar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esse e-mail já foi confirmado.');
+  });
+
   it('an administrator is offered neither the e-mail, the CPF nor a typed password (#272)', async () => {
     stubApi({ members: members() });
     panel('people');

@@ -1,5 +1,6 @@
 import { authenticate, isEmail, isWeakPassword, text } from '../account/handlers';
 import type { AuthGateway, AuthUser } from '../account/auth';
+import { renderAccountEmail } from '../account/emails';
 import { deliverWithin, notifyUsers, sendThroughOutbox, type OutboxDeps, type OutboxMail } from '../core/outbox';
 import { emailLocale, layoutEmail } from '../payments/emailTemplates';
 import { json, readJsonObject, type Log } from '../payments/http';
@@ -689,6 +690,36 @@ async function accountPasswordLink(request: Request, deps: AdminDeps): Promise<R
 }
 
 /**
+ * An administrator sends the confirmation link again to someone who never confirmed the
+ * e-mail (#398). Like the new-password link, it goes to the person's own address and nowhere else.
+ */
+async function accountConfirmLink(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const found = await onAccount(request, deps, body);
+  if ('response' in found) return found.response;
+  const { ctx, target } = found;
+  // Only for a login that exists and is unconfirmed: asking a link for an address without
+  // a login would create one, apart from the account that is listed.
+  if (!(await deps.auth.listUnconfirmed()).includes(target.id)) return json(409, { error: 'already_confirmed' });
+  const start = await deps.auth.startSignup(target.email, target.fullName);
+  if (start.kind !== 'link') return json(409, { error: 'already_confirmed' });
+  const url = `${deps.siteUrl.replace(/\/+$/, '')}/${encodeURIComponent(ctx.event.slug)}/conta/confirmar?token_hash=${encodeURIComponent(start.tokenHash)}&type=signup`;
+  const recorded = await sendThroughOutbox(
+    [
+      {
+        to: target.email,
+        dedupeKey: `confirm-link:${target.id}:${deps.now().getTime()}`,
+        ...renderAccountEmail('confirm', 'pt-BR', { firstName: target.fullName ? firstName(target.fullName) : '', eventName: ctx.event.name, url }),
+      },
+    ],
+    deps,
+    deps.now(),
+  );
+  await audit(deps, ctx, 'account.confirm_link', 'user', target.id, { email: target.email });
+  return json(200, { ok: true, queued: recorded > 0 });
+}
+
+/**
  * What each standing gives and takes (#268): an organiser only reviewers, an administrator
  * reviewers and organisers, the owner (the platform administrator) any role.
  */
@@ -718,6 +749,14 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
   const all = await deps.store.listMembers(ctx.event.id);
   const adminIds = new Set(all.filter((m) => m.role === 'ADMIN').map((m) => m.userId));
   const viewer = { id: ctx.user.id, role: ctx.role, owner };
+  // Whether an e-mail is confirmed is kept by the login service. Without its answer the list
+  // still loads, with nobody marked (#398).
+  const unconfirmed = new Set(
+    await deps.auth.listUnconfirmed().catch((error: unknown) => {
+      deps.log('admin_unconfirmed_list_failed', { error: error instanceof Error ? error.message : 'unknown' });
+      return [] as string[];
+    }),
+  );
   return json(200, {
     role: ctx.role,
     owner,
@@ -739,6 +778,8 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
         owner: owner && a.owner,
         roles: ROLES.filter((r) => (admin || r !== 'ADMIN') && all.some((m) => m.userId === a.id && m.role === r)),
         canEdit: mayActOn(viewer, { id: a.id, owner: a.owner, admin: adminIds.has(a.id) }),
+        /** The person never used the link that confirms the e-mail: they cannot log in yet (#398). */
+        unconfirmed: unconfirmed.has(a.id),
       })),
   });
 }
@@ -962,6 +1003,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   members: { GET: members },
   'account-update': { POST: accountUpdate },
   'account-password-link': { POST: accountPasswordLink },
+  'account-confirm-link': { POST: accountConfirmLink },
   'account-password-set': { POST: accountPasswordSet },
   'member-add': { POST: (request, deps) => memberChange(request, deps, true) },
   'member-remove': { POST: (request, deps) => memberChange(request, deps, false) },
