@@ -21,6 +21,7 @@ import {
   fetchAnnouncements,
   fetchAudiences,
   fetchPanelMembers,
+  sendConfirmLink,
   sendPasswordLink,
   setAccountPassword,
   updateAccount,
@@ -926,6 +927,7 @@ function AccountRow({
   onTake,
   onSave,
   onPasswordLink,
+  onConfirmLink,
   onPasswordSet,
 }: {
   account: PanelAccount;
@@ -940,10 +942,11 @@ function AccountRow({
   onTake: (role: MemberRole) => void;
   onSave: (data: { fullName: string; institution: string; email?: string; cpf?: string; passport?: string; country?: string }) => Promise<boolean>;
   onPasswordLink: () => void;
+  onConfirmLink: () => void;
   onPasswordSet: (password: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<'view' | 'edit' | 'password' | 'set-password'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'password' | 'confirm-link' | 'set-password'>('view');
   const [email, setEmail] = useState(account.email);
   const [cpf, setCpf] = useState(account.cpf ? formatCpf(account.cpf) : '');
   const [passport, setPassport] = useState(account.passport ?? '');
@@ -1037,6 +1040,14 @@ function AccountRow({
               {account.email}
               {account.institution ? ` · ${account.institution}` : ''}
             </span>
+            {account.unconfirmed && (
+              <>
+                <br />
+                <span className="panel__flag" data-testid="account-unconfirmed">
+                  {t('panel.people.unconfirmed')}
+                </span>
+              </>
+            )}
           </>
         )}
       </td>
@@ -1115,6 +1126,19 @@ function AccountRow({
             >
               {t('panel.people.passwordLink')}
             </button>
+            {account.unconfirmed && (
+              <>
+                {' '}
+                <button
+                  className="account__button account__button--quiet"
+                  type="button"
+                  aria-label={t('panel.people.confirmLinkFor', { name })}
+                  onClick={() => setMode('confirm-link')}
+                >
+                  {t('panel.people.confirmLink')}
+                </button>
+              </>
+            )}
             {owner && (
               <>
                 {' '}
@@ -1163,6 +1187,25 @@ function AccountRow({
               </button>
             </span>
           </form>
+        )}
+        {mode === 'confirm-link' && (
+          <>
+            <span>{t('panel.people.confirmLinkConfirm', { email: account.email })}</span>{' '}
+            <button
+              className="account__button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                onConfirmLink();
+                setMode('view');
+              }}
+            >
+              {t('panel.people.passwordLinkYes')}
+            </button>{' '}
+            <button className="account__button account__button--quiet" type="button" onClick={() => setMode('view')}>
+              {t('common.cancel')}
+            </button>
+          </>
         )}
         {mode === 'password' && (
           <>
@@ -1341,6 +1384,12 @@ function PeopleTab({ token, slug, message }: TabProps) {
                 onPasswordLink={() =>
                   void run(a.userId, async () => {
                     await sendPasswordLink(token, slug, a.userId);
+                    return t('panel.people.passwordLinkSent', { email: a.email });
+                  })
+                }
+                onConfirmLink={() =>
+                  void run(a.userId, async () => {
+                    await sendConfirmLink(token, slug, a.userId);
                     return t('panel.people.passwordLinkSent', { email: a.email });
                   })
                 }

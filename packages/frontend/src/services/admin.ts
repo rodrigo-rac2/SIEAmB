@@ -84,6 +84,8 @@ export interface PanelMembers {
     owner: boolean;
     roles: MemberRole[];
     canEdit: boolean;
+    /** The e-mail was never confirmed: the person cannot log in yet (#398). */
+    unconfirmed?: boolean;
   }[];
 }
 
@@ -131,6 +133,7 @@ const KNOWN_ERRORS = [
   'owner_only',
   'account_not_found',
   'account_without_login',
+  'already_confirmed',
   'email_in_use',
   'email_in_paper',
   'document_in_use',
@@ -238,6 +241,9 @@ export const updateAccount = (
 /** Sends the person the e-mail to choose a new password (#270). */
 export const sendPasswordLink = (token: string, slug: string, userId: string) =>
   request<{ ok: true; queued: boolean }>('POST', 'account-password-link', token, slug, { userId });
+/** Sends the confirmation link again to someone whose e-mail is not confirmed (#398). */
+export const sendConfirmLink = (token: string, slug: string, userId: string) =>
+  request<{ ok: true; queued: boolean }>('POST', 'account-confirm-link', token, slug, { userId });
 /** The owner sets someone's password (#272). */
 export const setAccountPassword = (token: string, slug: string, userId: string, password: string) =>
   request<{ ok: true }>('POST', 'account-password-set', token, slug, { userId, password });

@@ -264,6 +264,13 @@ export class FakeAuth implements AuthGateway {
   async setPassword(userId: string, password: string) {
     this.passwords.push({ userId, password });
   }
+  /** Ids of the accounts whose e-mail is not confirmed (#398). */
+  unconfirmed: string[] = [];
+  failList = false;
+  async listUnconfirmed(): Promise<string[]> {
+    if (this.failList) throw new Error('auth_list_failed: 500');
+    return this.unconfirmed;
+  }
   emails: { userId: string; email: string }[] = [];
   async setEmail(userId: string, email: string): Promise<'ok' | 'in_use'> {
     if (this.accounts.has(email)) return 'in_use';

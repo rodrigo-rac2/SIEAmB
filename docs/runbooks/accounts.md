@@ -27,7 +27,10 @@ Done by hand it is the same five steps in the same order, undoing step 2 if step
 
 ## An account that was never confirmed
 
-- The person can simply sign up again with the same address: a new link is sent.
+- The panel marks the account "E-mail não confirmado" in Pessoas. An Administrador or the owner sends the link again with "Reenviar link de confirmação" (`account-confirm-link`, #398); the previous link stops working.
+- The person can also simply sign up again with the same address: a new link is sent.
+- A link lasts 24 hours since 2026-12-06 (it was one hour). That is `mailer_otp_exp` in the Auth settings of each Supabase project, read and changed in the dashboard (Authentication, e-mail provider, "Email OTP Expiration") or through the Management API (`/v1/projects/<ref>/config/auth`). 24 hours is the most Supabase allows, and the same setting covers the new-password link.
+- A role given to the address before the account existed stays under "Papéis guardados para quem ainda não tem conta" until the first log-in after the e-mail is confirmed. That is expected, not a fault.
 - If they have since created a confirmed account with another address, the unconfirmed one is a leftover. It blocks nothing. To remove it (owner, by hand): confirm it has no confirmed e-mail, no sign-in, no document, no papers and no roles; delete its `signup_documents` row, the login in Supabase Auth, and the `users` row.
 - If the address they want is held by such a leftover, remove the leftover first, then change the e-mail.
 
