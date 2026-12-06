@@ -26,10 +26,16 @@ export interface AuthGateway {
   setPassword(userId: string, password: string): Promise<void>;
   /** Changes the address an account logs in with, already confirmed. `in_use` when another account has it. */
   setEmail(userId: string, email: string): Promise<'ok' | 'in_use'>;
+  /** The ids of the accounts whose e-mail was never confirmed (#398). */
+  listUnconfirmed(): Promise<string[]>;
 }
 
 /** A password nobody knows, for the time between creating an account and its owner choosing one. */
 export const unguessablePassword = (): string => randomBytes(36).toString('base64url');
+
+/** How many logins one page of the list brings, and how many pages are read at most. */
+const USERS_PAGE = 1000;
+const USERS_MAX_PAGES = 20;
 
 /** An account created less than this long ago was created by the call that is asking. */
 export const NEW_ACCOUNT_MS = 30_000;
@@ -159,5 +165,18 @@ export class SupabaseAuthGateway implements AuthGateway {
     }
     if (!response.ok) throw new Error(`auth_email_failed: ${response.status}`);
     return 'ok';
+  }
+
+  async listUnconfirmed(): Promise<string[]> {
+    const ids: string[] = [];
+    for (let page = 1; page <= USERS_MAX_PAGES; page += 1) {
+      const response = await this.call(`admin/users?page=${page}&per_page=${USERS_PAGE}`);
+      if (!response.ok) throw new Error(`auth_list_failed: ${response.status}`);
+      const answer = (await response.json()) as { users?: { id?: string; email_confirmed_at?: string | null }[] };
+      const users = answer.users ?? [];
+      for (const user of users) if (user.id && !user.email_confirmed_at) ids.push(user.id);
+      if (users.length < USERS_PAGE) break;
+    }
+    return ids;
   }
 }

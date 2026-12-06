@@ -132,6 +132,20 @@ describe('SupabaseAuthGateway, the rest', () => {
     await expect(gateway([{ status: 500, body: {} }]).auth.setEmail('u', 'x@y.org')).rejects.toThrow('auth_email_failed: 500');
   });
 
+  it('lists the ids of the unconfirmed accounts, page after page (#398)', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => ({ id: `c-${i}`, email_confirmed_at: '2026-11-17T15:00:00Z' }));
+    full[3] = { id: 'pending-1', email_confirmed_at: null as unknown as string };
+    const { auth, calls } = gateway([{ body: { users: full } }, { body: { users: [{ id: 'pending-2' }, { id: 'c-x', email_confirmed_at: '2026-11-17T15:00:00Z' }] } }]);
+    expect(await auth.listUnconfirmed()).toEqual(['pending-1', 'pending-2']);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET admin/users?page=1&per_page=1000', 'GET admin/users?page=2&per_page=1000']);
+    expect(calls[0]!.authorization).toBe('Bearer service-key');
+  });
+
+  it('fails loudly when the list of accounts cannot be read', async () => {
+    const { auth } = gateway([{ status: 503, body: {} }]);
+    await expect(auth.listUnconfirmed()).rejects.toThrow('auth_list_failed: 503');
+  });
+
   it('makes a different unguessable password every time', () => {
     const made = new Set(Array.from({ length: 50 }, unguessablePassword));
     expect(made.size).toBe(50);

@@ -2,6 +2,16 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-01, afternoon and evening — Backups made private and proved, account e-mails recorded, release to production
+
+- **Docs merged** (#382, #378, #380, #381): the link check in CI, the production status, the runbooks and the personal data inventory.
+- **Backups moved to a private bucket** (#379): Rodrigo chose Cloudflare R2. Bucket `sieamb-backups` with a token limited to it, four secrets on GitHub Actions, the 24 files of the public release copied and matched by name and size, then removed from the release.
+- **The first real restore test found the documented steps broken:** loading the data in the order `pg_restore` gives left nine tables empty (registrations, payments and papers among them) and doubled the migrations table. Backups had been made weekly since November and could not be restored as written. Fixed with `packages/db/scripts/restore.sh`; the workflow now restores every backup into a throwaway Supabase database on the runner and compares every table with production (#389). Not tried on a hosted project.
+- **Account e-mails had no record and no retry** (#388), which is why the morning's report of a missing confirmation link could not be traced. They now go through the outbox. Proved with unit tests and with one real sign-up on dev (row marked sent, text erased, test account removed).
+- **DMARC** (#392): the record was missing; Rodrigo added `v=DMARC1; p=none` at Cloudflare. A possible cause of the lost e-mails, not a proven one.
+- **Release** (pull request #393, `c5d14cc`), with Rodrigo's go: labelled backup first, no migrations, no new variables. The live site showed the merged commit. The remaining checks were left for the next day at Rodrigo's request (#394).
+- **Lessons:** a backup is not a backup until it has been restored. And a report at the end of long work must lead with the one thing the owner has to do, in plain words: an ask placed third in a long summary, under a term he did not know, was not seen.
+
 ## 2026-12-01 — An account fixed by hand on production, the docs caught up with the release
 
 - A participant wrote that the confirmation link never arrived at an institutional address and that a second try was refused for the CPF. Read on production: the person had meanwhile created a confirmed account with another address, sent paper nº 3 and joined the registration to it. Removed by hand, with Rodrigo's go: the unconfirmed leftover account (login, `users` row, pending sign-up document). Then, at the person's request, the account's e-mail was changed to the institutional address the way the owner action `account-update` does it (login, `users`, author lines, audit line under the owner, notice to the old address through the outbox, sent at 13:30 UTC).

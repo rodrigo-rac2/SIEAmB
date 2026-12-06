@@ -1576,6 +1576,78 @@ describe('an administrator sends someone a new-password link (#270)', () => {
   });
 });
 
+describe('accounts whose e-mail is not confirmed (#398)', () => {
+  it('marks them in the list of people, and nobody else', async () => {
+    const { deps, tokens, auth } = setup();
+    auth.unconfirmed = [NOBODY.id];
+    const data = await body(await get(deps, 'members', tokens.admin));
+    const marked = (data.accounts as { userId: string; unconfirmed: boolean }[]).filter((a) => a.unconfirmed).map((a) => a.userId);
+    expect(marked).toEqual([NOBODY.id]);
+    expect((data.accounts as { unconfirmed: unknown }[]).every((a) => typeof a.unconfirmed === 'boolean')).toBe(true);
+  });
+
+  it('still lists the people, with nobody marked, when the login service does not answer', async () => {
+    const { deps, tokens, auth, logs } = setup();
+    auth.unconfirmed = [NOBODY.id];
+    auth.failList = true;
+    const response = await get(deps, 'members', tokens.admin);
+    expect(response.status).toBe(200);
+    const data = await body(response);
+    expect((data.accounts as { unconfirmed: boolean }[]).some((a) => a.unconfirmed)).toBe(false);
+    expect((data.accounts as unknown[]).length).toBeGreaterThan(0);
+    expect(logs.map((l) => l.event)).toContain('admin_unconfirmed_list_failed');
+  });
+
+  it('sends the confirmation link again to the person only, never returns it, and logs it', async () => {
+    const { deps, tokens, store, sent, auth } = setup();
+    auth.unconfirmed = [NOBODY.id];
+    const response = await post(deps, 'account-confirm-link', tokens.admin, { userId: NOBODY.id });
+    const answer = await body(response);
+    expect(answer).toEqual({ ok: true, queued: true });
+    expect(JSON.stringify(answer)).not.toContain('hash-for');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: NOBODY.email, subject: 'Confirme seu e-mail para criar sua conta (II SIEAmB)' });
+    expect(sent[0]!.text).toContain(`https://dev.sieamb.org/2027/conta/confirmar?token_hash=${encodeURIComponent(`hash-for-${NOBODY.email}`)}&type=signup`);
+    expect(store.audits[0]).toMatchObject({ actorId: ADMIN.id, action: 'account.confirm_link', entityId: NOBODY.id, meta: { email: NOBODY.email } });
+    expect(JSON.stringify(store.audits)).not.toContain('hash-for');
+  });
+
+  it('refuses a confirmed account and one without a login, sends nothing and asks the login service for no link', async () => {
+    const { deps, tokens, store, sent, auth } = setup();
+    // Confirmed, or without a login at all: in both cases the id is not among the unconfirmed.
+    auth.accounts.set(NOBODY.email, true);
+    const response = await post(deps, 'account-confirm-link', tokens.admin, { userId: NOBODY.id });
+    expect(response.status).toBe(409);
+    expect(await body(response)).toEqual({ error: 'already_confirmed' });
+    expect(auth.signups).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(store.audits).toEqual([]);
+  });
+
+  it('refuses when the person confirmed between the list and the click', async () => {
+    const { deps, tokens, sent, auth, store } = setup();
+    auth.unconfirmed = [NOBODY.id];
+    auth.accounts.set(NOBODY.email, true);
+    const response = await post(deps, 'account-confirm-link', tokens.admin, { userId: NOBODY.id });
+    expect(response.status).toBe(409);
+    expect(sent).toEqual([]);
+    expect(store.audits).toEqual([]);
+  });
+
+  it('is not for an organiser, someone without a role, a visitor, nor an administrator acting on the owner', async () => {
+    const { deps, tokens, sent, auth } = setup();
+    auth.unconfirmed = [NOBODY.id, PLATFORM.id];
+    const data = { userId: NOBODY.id };
+    expect((await post(deps, 'account-confirm-link', tokens.organiser, data)).status).toBe(403);
+    expect((await post(deps, 'account-confirm-link', tokens.nobody, data)).status).toBe(404);
+    expect((await post(deps, 'account-confirm-link', undefined, data)).status).toBe(401);
+    expect((await post(deps, 'account-confirm-link', tokens.admin, { userId: PLATFORM.id })).status).toBe(403);
+    expect((await post(deps, 'account-confirm-link', tokens.admin, { userId: 'no-such-account' })).status).toBe(404);
+    expect(sent).toEqual([]);
+    expect(auth.signups).toEqual([]);
+  });
+});
+
 describe('the owner changes what nobody else does: e-mail, CPF and password (#272)', () => {
   const CPF = '52998224725';
 

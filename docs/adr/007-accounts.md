@@ -40,4 +40,4 @@ Rodrigo's decisions (2026-11-16): an account is optional to register and require
 - The minimum password length (10) is enforced by our server when a password is saved. Supabase's own minimum (6) remains the floor for calls made straight to it.
 - Account e-mails are sent in the request, not through the outbox (ADR-005): they are asked for by the person, who can ask again. Notices to organisers (next slice) will need the outbox.
 - The form's CPF check tells an anonymous visitor that a CPF is registered and shows a masked address. It is limited per IP; revisit if it is abused.
-- How long a confirmation link lasts is a Supabase project setting (one hour by default), not ours.
+- How long a confirmation or new-password link lasts is a Supabase project setting (`mailer_otp_exp`), not ours. It was the default of one hour until 2026-12-06, when Rodrigo raised it to 24 hours, the most Supabase allows, on `sieamb-prod` and `sieamb-dev`: a person who opened the e-mail two hours later was told the link was no longer valid (#398).
