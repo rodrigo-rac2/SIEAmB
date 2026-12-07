@@ -2,6 +2,15 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-06, evening — A person's list of e-mails, possible duplicates, second release of the day
+
+- **Report:** the papers tab on production showed "Mesma pessoa com mais de um e-mail" for a co-author with an account under a personal address and a paper listing the university one. Not a defect: the place waits for e-mail and document together (ADR-010). The fix was the backlog's #377, and Rodrigo decided to do #377 and #370 the same day.
+- **#377, pull request #403, ADR-011:** table `user_emails` (one primary = the login, kept in step by a trigger; an address counts when primary or confirmed; unique only among those). Everything that finds a person by e-mail reads the list. "Guardar na conta" on the notice for an Administrador, accepted only when a paper or registration of the edition lists the address with the account's document; kept as confirmed with no link sent (Rodrigo). Only the owner removes an address.
+- **#370, pull request #404, ADR-012:** "Possíveis duplicados" tab for Administrador and owner: same document, same full name, or addresses two characters apart. Dismiss a pair, or join it through one database function. **No undo** (Rodrigo). Departures from the issue: the absorbed account is removed with its login (no soft delete on `users`); refused when both sides have a live registration, paid or not, when both are in one paper, or when one reviews the other's paper.
+- **Checked on dev after the merge**, with test accounts later removed: organiser refused, pairs and reasons, dismissal, registration joined, two accounts joined (login gone, addresses kept, role moved, audit with masked document).
+- **Release, pull request #405:** backup, rehearsal of both migrations on production in a rolled-back transaction (23 lines for 23 accounts), applied, merged, checked. Counts unchanged.
+- **Left:** fix the co-author's address and the pair of #371 through the panel; #369 "Meus dados"; ADR for the blind review is now 013 (noted on #372).
+
 ## 2026-12-06 — An organiser who could not confirm her e-mail, the unconfirmed mark in Pessoas, release to production
 
 - Rodrigo reported from production: a person given the Organizador role in November created her account, got no access, and the role stayed under "Papéis guardados para quem ainda não tem conta". Read on production: the account existed with the e-mail unconfirmed, the confirmation e-mail had been accepted by Resend, and a saved role is only applied on the first log-in of a confirmed account. So nothing was broken in the roles.
