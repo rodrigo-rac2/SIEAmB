@@ -4,7 +4,7 @@
 
 ## Before
 
-1. Everything for the release is on `develop`, and https://dev.sieamb.org was used by hand after the last merge.
+1. Everything for the release is on `develop`, and https://dev.sieamb.org was used by hand after the last merge. Pull requests only run the smoke tests on one browser (#439): start "E2E daily, every browser" by hand in Actions after the last merge and wait for it to pass, or check that last night's run covers it.
 2. The pull request `develop → main` is open and its four required checks are green: `quality`, `e2e-smoke`, `e2e-preview`, `branch-policy`.
 3. List what the release needs beyond code: migrations, storage buckets, database secrets, variables on Vercel Production. Write the list in the pull request.
 4. **Backup of production**, right before, with a label: `gh workflow run db-backup.yml -f label=before-<what>-<date>`. Wait for it to finish and check that the files are there.
