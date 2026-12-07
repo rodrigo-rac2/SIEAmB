@@ -1050,7 +1050,7 @@ async function duplicateConsolidate(request: Request, deps: AdminDeps): Promise<
   const text2 = `A organização do ${ctx.event.name} reuniu as contas de ${keep.account.email} e ${gone.account.email} em uma só. Trabalhos, inscrição, pagamentos e papéis estão agora na conta de ${keep.account.email}.`;
   await sendThroughOutbox(
     [...new Set([keep.account.email.toLowerCase(), gone.account.email.toLowerCase()])].map((to) =>
-      notice(to, keep.account.fullName, `consolidate-account:${gone.account.id}:${to}`, [text2, `Para entrar no site, use ${keep.account.email}. O outro endereço não entra mais.`]),
+      notice(to, keep.account.fullName, `consolidate-account:${gone.account.id}:${to}`, [text2, `Para entrar no site, use a senha da conta de ${keep.account.email}. A senha da outra conta deixa de valer.`]),
     ),
     deps,
     deps.now(),

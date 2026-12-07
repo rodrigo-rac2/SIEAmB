@@ -746,7 +746,7 @@
       "dismissed": "Par retirado de la lista.",
       "previewTitle": "Lo que va a pasar",
       "previewKeep": "Queda la cuenta {{email}}.",
-      "previewGone": "La cuenta {{email}} deja de existir y ya no entra al sitio.",
+      "previewGone": "La cuenta {{email}} deja de existir, y su contraseña deja de valer.",
       "previewRegistration": "La inscripción hecha con {{email}} pasa a esa cuenta.",
       "previewMoves": "Pasa a la cuenta que queda: {{what}}.",
       "previewEmails": "correos {{emails}}",

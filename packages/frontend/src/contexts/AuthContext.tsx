@@ -58,9 +58,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<SignInError | null> => {
       if (!client) return 'generic';
-      const { error } = await client.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      const address = email.trim().toLowerCase();
+      const { error } = await client.auth.signInWithPassword({ email: address, password });
       if (!error) return null;
-      if (error.code === 'invalid_credentials') return 'invalid_credentials';
+      if (error.code === 'invalid_credentials') {
+        // Not a login as typed: it may be another e-mail of the person's account (#416).
+        const response = await fetch('/api/v1/account/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: address, password }),
+        }).catch(() => null);
+        if (response?.status === 429) return 'too_many_attempts';
+        const session = response?.ok ? ((await response.json().catch(() => null)) as { accessToken?: string; refreshToken?: string } | null) : null;
+        if (!session?.accessToken || !session.refreshToken) return 'invalid_credentials';
+        const set = await client.auth.setSession({ access_token: session.accessToken, refresh_token: session.refreshToken });
+        return set.error ? 'generic' : null;
+      }
       if (error.code === 'email_not_confirmed') return 'email_not_confirmed';
       if (error.status === 429) return 'too_many_attempts';
       return 'generic';

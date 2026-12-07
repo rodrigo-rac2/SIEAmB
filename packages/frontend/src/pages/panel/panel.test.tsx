@@ -1319,7 +1319,7 @@ describe('possible duplicates tab (#370)', () => {
     const card = await screen.findByTestId('duplicate-pair');
     await userEvent.click(within(card).getByRole('button', { name: 'Manter ana.reis@gmail.com' }));
     const preview = within(card).getByTestId('duplicate-preview');
-    expect(preview).toHaveTextContent('A conta ana.ries@gmail.com deixa de existir e não entra mais no site.');
+    expect(preview).toHaveTextContent('A conta ana.ries@gmail.com deixa de existir, e a senha dela deixa de valer.');
     expect(preview).toHaveTextContent('Trabalhos nº 7 · Avaliador · e-mails ana.ries@gmail.com');
     await userEvent.click(within(preview).getByRole('button', { name: 'Cancelar' }));
     expect(within(card).queryByTestId('duplicate-preview')).not.toBeInTheDocument();
