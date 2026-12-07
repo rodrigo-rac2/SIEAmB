@@ -828,47 +828,62 @@ function PapersTab({ token, slug, message }: TabProps) {
         <div className="account__notice" role="status" data-testid="same-document">
           <h3>{t('panel.papers.sameDocumentTitle')}</h3>
           <p>{t('panel.papers.sameDocumentBody')}</p>
-          <ul>
-            {data.sameDocument!.map((group) => (
-              <li key={`${group.cpf ?? ''}|${group.country ?? ''}|${group.passport ?? ''}`}>
-                <strong>{group.cpf ? `CPF ${formatCpf(group.cpf)}` : `${group.passport ?? ''} (${group.country ?? ''})`}</strong>
-                {': '}
-                {group.lines.map((line, index) => (
-                  <span key={line.email}>
-                    {index > 0 && '; '}
-                    {`${line.fullName} (${line.email}, ${line.papers.length ? t('panel.papers.sameDocumentPapers', { numbers: line.papers.join(', ') }) : t('panel.papers.sameDocumentAccount')})`}
-                    {/* An address with no account of its own can be kept in the account that holds the document (ADR-011). */}
-                    {group.userId && line.canKeep && keeping !== `${group.userId}|${line.email}` && (
-                      <>
-                        {' '}
-                        <button
-                          className="account__button account__button--quiet"
-                          type="button"
-                          disabled={keepBusy}
-                          aria-label={t('panel.papers.sameDocumentKeepFor', { email: line.email })}
-                          onClick={() => setKeeping(`${group.userId}|${line.email}`)}
-                        >
-                          {t('panel.papers.sameDocumentKeep')}
-                        </button>
-                      </>
-                    )}
-                    {group.userId && keeping === `${group.userId}|${line.email}` && (
-                      <>
-                        {' '}
-                        <span>{t('panel.papers.sameDocumentKeepConfirm', { email: line.email })}</span>{' '}
-                        <button className="account__button" type="button" disabled={keepBusy} onClick={() => void keep(group.userId!, line.email)}>
-                          {keepBusy ? t('common.processing') : t('panel.papers.sameDocumentKeepYes')}
-                        </button>{' '}
-                        <button className="account__button account__button--quiet" type="button" disabled={keepBusy} onClick={() => setKeeping(null)}>
-                          {t('common.cancel')}
-                        </button>
-                      </>
-                    )}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
+          {data.sameDocument!.map((group) => {
+            // The address of the account first; the heading takes its name.
+            const lines = [...group.lines].sort((x, y) => Number(y.account ?? false) - Number(x.account ?? false));
+            return (
+              <section className="panel__person" key={`${group.cpf ?? ''}|${group.country ?? ''}|${group.passport ?? ''}`} data-testid="same-person">
+                <h4>
+                  {lines[0]!.fullName}
+                  <span className="panel__meta">{group.cpf ? `CPF ${formatCpf(group.cpf)}` : `${group.passport ?? ''} (${group.country ?? ''})`}</span>
+                </h4>
+                <ul>
+                  {lines.map((line) => {
+                    const id = `${group.userId ?? ''}|${line.email}`;
+                    const asking = Boolean(group.userId) && keeping === id;
+                    return (
+                      <li key={line.email}>
+                        <span className="panel__person-email">{line.email}</span>
+                        <span className="panel__meta">
+                          {[
+                            line.account ? t('panel.papers.sameDocumentAccount') : t('panel.papers.sameDocumentNoAccount'),
+                            line.papers.length > 0 ? t('panel.papers.sameDocumentPapers', { count: line.papers.length, numbers: line.papers.join(', ') }) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        {/* An address with no account of its own can be kept in the account that holds the document (ADR-011). */}
+                        <span className="panel__row-actions">
+                          {group.userId && line.canKeep && !asking && (
+                            <button
+                              className="account__button"
+                              type="button"
+                              disabled={keepBusy}
+                              aria-label={t('panel.papers.sameDocumentKeepFor', { email: line.email })}
+                              onClick={() => setKeeping(id)}
+                            >
+                              {t('panel.papers.sameDocumentKeep')}
+                            </button>
+                          )}
+                          {asking && (
+                            <>
+                              <span>{t('panel.papers.sameDocumentKeepConfirm', { email: line.email })}</span>
+                              <button className="account__button" type="button" disabled={keepBusy} onClick={() => void keep(group.userId!, line.email)}>
+                                {keepBusy ? t('common.processing') : t('panel.papers.sameDocumentKeepYes')}
+                              </button>
+                              <button className="account__button account__button--quiet" type="button" disabled={keepBusy} onClick={() => setKeeping(null)}>
+                                {t('common.cancel')}
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       )}
       {kept && (

@@ -465,7 +465,7 @@ describe('papers list', () => {
       );
       const data = (await body(await get(deps, 'submissions', tokens.admin))) as unknown as { sameDocument: unknown[] };
       // No account holds either document: there is nowhere to keep an address yet.
-      const no = { canKeep: false };
+      const no = { canKeep: false, account: false };
       expect(data.sameDocument).toEqual([
         { cpf: CPF, passport: null, country: null, userId: null, lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3], ...no }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2], ...no }] },
         { cpf: null, passport: 'AB123456', country: 'PT', userId: null, lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1], ...no }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2], ...no }] },
@@ -485,11 +485,12 @@ describe('papers list', () => {
       const withAccounts = (await body(await get(deps, 'submissions', tokens.admin))) as unknown as { sameDocument: unknown[] };
       // The group says which account that is, and which addresses can be kept in it (#377):
       // the ones with no account of their own.
-      const yes = { canKeep: true };
+      const yes = { canKeep: true, account: false };
+      const login = { canKeep: false, account: true };
       expect(withAccounts.sameDocument).toEqual([
-        { cpf: CPF, passport: null, country: null, userId: 'u-ana', lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3], ...no }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2], ...yes }] },
-        { cpf: null, passport: 'AB123456', country: 'PT', userId: 'u-joana', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1], ...yes }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2], ...yes }, { email: 'joana.conta@uc.pt', fullName: 'Joana Conta', papers: [], ...no }] },
-        { cpf: '11144477735', passport: null, country: null, userId: 'u-unico', lines: [{ email: 'unico@x.org', fullName: 'Só um e-mail', papers: [6, 7], ...yes }, { email: 'unico.conta@y.org', fullName: 'Conta do Único', papers: [], ...no }] },
+        { cpf: CPF, passport: null, country: null, userId: 'u-ana', lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3], ...login }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2], ...yes }] },
+        { cpf: null, passport: 'AB123456', country: 'PT', userId: 'u-joana', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1], ...yes }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2], ...yes }, { email: 'joana.conta@uc.pt', fullName: 'Joana Conta', papers: [], ...login }] },
+        { cpf: '11144477735', passport: null, country: null, userId: 'u-unico', lines: [{ email: 'unico@x.org', fullName: 'Só um e-mail', papers: [6, 7], ...yes }, { email: 'unico.conta@y.org', fullName: 'Conta do Único', papers: [], ...login }] },
       ]);
       expect(await body(await get(deps, 'submissions', tokens.organiser))).not.toHaveProperty('sameDocument');
     });
