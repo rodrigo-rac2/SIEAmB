@@ -63,7 +63,8 @@ export interface PanelPapers {
     country: string | null;
     /** The account that holds the document, where an address can be kept (ADR-011); null without one. */
     userId?: string | null;
-    lines: { email: string; fullName: string; papers: number[]; canKeep?: boolean }[];
+    /** `account`: the address the holder of the document logs in with. */
+    lines: { email: string; fullName: string; papers: number[]; canKeep?: boolean; account?: boolean }[];
   }[];
   /** Set while the organisers have submissions closed by hand (#236). */
   closed?: { closedAt: string; closedBy: string } | null;
