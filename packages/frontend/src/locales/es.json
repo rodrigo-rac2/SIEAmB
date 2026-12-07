@@ -381,7 +381,6 @@
       "payCta": "Pagar la inscripción",
       "followPayment": "Ver el pago",
       "registeredOn": "inscripción hecha el {{date}}",
-      "profileTitle": "Mis datos",
       "country": "País del pasaporte",
       "documentHint": "Indique el CPF o el pasaporte. Una vez guardado, solo la organización puede cambiarlo.",
       "documentLockedHint": "Para corregir el documento, hable con la organización.",
@@ -425,6 +424,27 @@
       "confirm": "Revise su documento. Una vez guardado, solo la organización puede cambiarlo.",
       "missingTitle": "Indique su documento",
       "missingBody": "Es necesario para enviar trabajos."
+    },
+    "data": {
+      "title": "Mis datos",
+      "areaBody": "Nombre, correo, documento y los datos de su inscripción.",
+      "accountTitle": "Cuenta",
+      "otherEmails": "Otros correos",
+      "roles": "Funciones en esta edición",
+      "registrationTitle": "Inscripción en esta edición",
+      "state": "Situación",
+      "same": "Los datos de la inscripción coinciden con los de la cuenta.",
+      "differs": "Diferente de la cuenta",
+      "differences": {
+        "name": "El nombre de la inscripción es diferente del de la cuenta.",
+        "email": "La inscripción se hizo con un correo que no está en la cuenta.",
+        "document": "El documento de la inscripción es diferente del de la cuenta."
+      },
+      "useName": "Usar este nombre en la cuenta",
+      "nameUsed": "Nombre de la cuenta actualizado.",
+      "askOrganisers": "Para corregirlo, contacte a la organización.",
+      "contact": "Contacto",
+      "found": "Hay una inscripción con su documento, hecha con otro correo. Compruébela en Mi área."
     }
   },
   "papers": {
@@ -541,7 +561,7 @@
       "coauthor_limit": "{{name}} ya es coautor en {{max}} trabajos, el límite de la convocatoria.",
       "duplicate_title": "Uno de los autores ya envió un trabajo con este título (n.º {{number}}). Cada trabajo debe enviarse una sola vez.",
       "upload_failed": "No fue posible enviar el archivo. Revise su conexión e intente de nuevo.",
-      "document_required": "Indique su CPF o pasaporte en Mi área para enviar trabajos.",
+      "document_required": "Indique su CPF o pasaporte en Mis datos para enviar trabajos.",
       "author_document_required": "Indique el CPF o el pasaporte de {{name}}.",
       "author_invalid_cpf": "CPF de {{name}} inválido.",
       "author_invalid_passport": "Pasaporte de {{name}} inválido.",
@@ -551,7 +571,7 @@
     "count_one": "{{count}} trabajo",
     "count_other": "{{count}} trabajos",
     "readOnly": "solo quien lo envió puede modificarlo",
-    "documentMissing": "Indique su CPF o pasaporte en Mi área para enviar y ver trabajos.",
+    "documentMissing": "Indique su CPF o pasaporte en Mis datos para enviar y ver trabajos.",
     "documentMissingCta": "Indicar documento",
     "waitingOtherDocument_one": "Usted consta en {{count}} trabajo con otro documento. Pida la corrección a quien lo envió.",
     "waitingOtherDocument_other": "Usted consta en {{count}} trabajos con otro documento. Pida la corrección a quien los envió.",

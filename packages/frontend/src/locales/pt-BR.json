@@ -381,7 +381,6 @@
       "payCta": "Pagar a inscrição",
       "followPayment": "Ver o pagamento",
       "registeredOn": "inscrição feita em {{date}}",
-      "profileTitle": "Meus dados",
       "country": "País do passaporte",
       "documentHint": "Informe o CPF ou o passaporte. Depois de salvo, só a organização pode alterá-lo.",
       "documentLockedHint": "Para corrigir o documento, fale com a organização.",
@@ -425,6 +424,27 @@
       "confirm": "Confira seu documento. Depois de salvo, só a organização pode alterá-lo.",
       "missingTitle": "Informe seu documento",
       "missingBody": "É necessário para enviar trabalhos."
+    },
+    "data": {
+      "title": "Meus dados",
+      "areaBody": "Nome, e-mail, documento e os dados da sua inscrição.",
+      "accountTitle": "Conta",
+      "otherEmails": "Outros e-mails",
+      "roles": "Papéis nesta edição",
+      "registrationTitle": "Inscrição nesta edição",
+      "state": "Situação",
+      "same": "Os dados da inscrição conferem com os da conta.",
+      "differs": "Diferente da conta",
+      "differences": {
+        "name": "O nome da inscrição é diferente do da conta.",
+        "email": "A inscrição foi feita com um e-mail que não está na conta.",
+        "document": "O documento da inscrição é diferente do da conta."
+      },
+      "useName": "Usar este nome na conta",
+      "nameUsed": "Nome da conta atualizado.",
+      "askOrganisers": "Para corrigir, fale com a organização.",
+      "contact": "Contato",
+      "found": "Há uma inscrição com o seu documento, feita com outro e-mail. Confira em Minha área."
     }
   },
   "papers": {
@@ -541,7 +561,7 @@
       "coauthor_limit": "{{name}} já é coautor em {{max}} trabalhos, o limite do edital.",
       "duplicate_title": "Um dos autores já enviou um trabalho com este título (nº {{number}}). Cada trabalho deve ser enviado uma única vez.",
       "upload_failed": "Não foi possível enviar o arquivo. Confira sua conexão e tente de novo.",
-      "document_required": "Informe seu CPF ou passaporte em Minha área para enviar trabalhos.",
+      "document_required": "Informe seu CPF ou passaporte em Meus dados para enviar trabalhos.",
       "author_document_required": "Informe o CPF ou o passaporte de {{name}}.",
       "author_invalid_cpf": "CPF de {{name}} inválido.",
       "author_invalid_passport": "Passaporte de {{name}} inválido.",
@@ -551,7 +571,7 @@
     "count_one": "{{count}} trabalho",
     "count_other": "{{count}} trabalhos",
     "readOnly": "só quem enviou pode alterar",
-    "documentMissing": "Informe seu CPF ou passaporte em Minha área para enviar e ver trabalhos.",
+    "documentMissing": "Informe seu CPF ou passaporte em Meus dados para enviar e ver trabalhos.",
     "documentMissingCta": "Informar documento",
     "waitingOtherDocument_one": "Você consta em {{count}} trabalho com outro documento. Peça a correção a quem enviou.",
     "waitingOtherDocument_other": "Você consta em {{count}} trabalhos com outro documento. Peça a correção a quem enviou.",

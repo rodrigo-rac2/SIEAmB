@@ -249,7 +249,7 @@ test.describe('identity by document @identity', () => {
     await expect(page.getByTestId('document-missing')).toContainText('Informe seu documento');
     // 2. So does the form, which cannot be sent, and the server refuses it too.
     await page.goto(`/${EVENT}/meus-trabalhos/novo`);
-    await expect(page.getByTestId('document-missing')).toContainText('Informe seu CPF ou passaporte em Minha área para enviar trabalhos.');
+    await expect(page.getByTestId('document-missing')).toContainText('Informe seu CPF ou passaporte em Meus dados para enviar trabalhos.');
     await expect(page.getByRole('button', { name: 'Enviar trabalho' })).toBeDisabled();
     const token = await page.evaluate(() => JSON.parse(localStorage.getItem('sieamb-auth')!).access_token as string);
     const refused = await page.request.post('/api/v1/submissions/save', {
@@ -259,9 +259,9 @@ test.describe('identity by document @identity', () => {
     expect(refused.status()).toBe(409);
     expect(await refused.json()).toEqual({ error: 'document_required' });
 
-    // 3. She gives it in Minha área, through the link of the notice.
+    // 3. She gives it in Meus dados, through the link of the notice.
     await page.getByTestId('document-missing').getByRole('link', { name: 'Informar documento' }).click();
-    await expect(page).toHaveURL(new RegExp(`/${EVENT}/minha-area#meus-dados$`));
+    await expect(page).toHaveURL(new RegExp(`/${EVENT}/meus-dados$`));
     const cpf = randomCpf();
     await page.getByLabel('CPF').fill(cpf);
     await page.getByRole('button', { name: 'Salvar' }).click();

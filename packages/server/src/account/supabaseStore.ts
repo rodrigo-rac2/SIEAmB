@@ -246,6 +246,12 @@ export class SupabaseAccountStore implements AccountStore {
         category: string;
         modality: string;
         created_at: string;
+        full_name: string;
+        email: string;
+        cpf: string | null;
+        passport: string | null;
+        country: string;
+        institution: string | null;
         pay_token: string;
         manual_status: OwnRegistration['manualStatus'];
         event: { slug: string; name: string } | null;
@@ -258,7 +264,7 @@ export class SupabaseAccountStore implements AccountStore {
         }[];
       }[]
     >(
-      `pre_registrations?user_id=eq.${q(userId)}&deleted_at=is.null&select=id,category,modality,created_at,pay_token,manual_status,event:events(slug,name),payments(id,status,mp_status,amount_cents,created_at)&order=created_at.desc`,
+      `pre_registrations?user_id=eq.${q(userId)}&deleted_at=is.null&select=id,category,modality,created_at,full_name,email,cpf,passport,country,institution,pay_token,manual_status,event:events(slug,name),payments(id,status,mp_status,amount_cents,created_at)&order=created_at.desc`,
     );
     return rows.map((row) => ({
       id: row.id,
@@ -267,6 +273,12 @@ export class SupabaseAccountStore implements AccountStore {
       category: row.category,
       modality: row.modality,
       createdAt: row.created_at,
+      fullName: row.full_name,
+      email: row.email,
+      cpf: row.cpf,
+      passport: row.passport,
+      country: row.country,
+      institution: row.institution,
       payToken: row.pay_token,
       manualStatus: row.manual_status,
       payments: [...row.payments]
@@ -389,7 +401,7 @@ export class SupabaseAccountStore implements AccountStore {
     }
   }
 
-  async listPanels(userId: string): Promise<{ platformAdmin: boolean; slugs: string[]; reviewing: string[] }> {
+  async listPanels(userId: string): Promise<{ platformAdmin: boolean; slugs: string[]; reviewing: string[]; roles: { eventSlug: string; role: string }[] }> {
     const users = await this.request<{ is_platform_admin: boolean }[]>(
       `users?id=eq.${q(userId)}&select=is_platform_admin&limit=1`,
     );
@@ -404,6 +416,10 @@ export class SupabaseAccountStore implements AccountStore {
       slugs: slugsOf(['ADMIN', 'ORGANIZER']),
       // Where the person holds the Avaliador role: the site offers them the papers to review (#315).
       reviewing: slugsOf(['REVIEWER']),
+      // Every role the site knows, by edition, for the person's own page (#369).
+      roles: rows.flatMap((r) =>
+        r.event && ['ADMIN', 'ORGANIZER', 'REVIEWER'].includes(r.role) ? [{ eventSlug: r.event.slug, role: r.role }] : [],
+      ),
     };
   }
 

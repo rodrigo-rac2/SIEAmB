@@ -466,6 +466,76 @@ describe('me', () => {
     expect(data.suggestions).toEqual([]);
   });
 
+  describe('what the account and its registration say, side by side (#369)', () => {
+    const CPF_A = '52998224725';
+    const CPF_B = '11144477735';
+
+    it('gives what was typed in the form, and no difference when it is what the account says', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER).cpf = CPF_A;
+      // Case and accents are not a difference in a name.
+      store.addRegistration({ email: USER.email, fullName: 'MARIA CLARA DE SOUZA', cpf: CPF_A, institution: 'UFCG' });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.registrations[0]!.form).toEqual({
+        fullName: 'MARIA CLARA DE SOUZA',
+        email: USER.email,
+        cpf: CPF_A,
+        passport: null,
+        country: 'BR',
+        institution: 'UFCG',
+      });
+      expect(data.registrations[0]!.differences).toEqual([]);
+    });
+
+    it('points out a name spelled differently, another e-mail and another document', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER).cpf = CPF_A;
+      store.addRegistration({ email: 'antigo@outlook.com', userId: USER.id, fullName: 'Maria C. Souza', cpf: CPF_B });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.registrations[0]!.differences).toEqual(['name', 'email', 'document']);
+    });
+
+    it('another address of the account is not a difference, and is listed with the account (ADR-011)', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER);
+      store.otherEmails.set(USER.id, ['antigo@outlook.com']);
+      store.addRegistration({ email: 'antigo@outlook.com' });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.user.otherEmails).toEqual(['antigo@outlook.com']);
+      expect(data.registrations[0]!.differences).toEqual([]);
+    });
+
+    it('a document only one side has is not a difference; a passport is compared whatever its case', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      const profile = store.addProfile(USER);
+      profile.passport = 'ab123456';
+      profile.country = 'PT';
+      store.addRegistration({ email: USER.email, cpf: CPF_A, passport: 'AB123456', country: 'PT' });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.registrations[0]!.differences).toEqual([]);
+      profile.passport = 'ZZ999999';
+      const again = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(again.registrations[0]!.differences).toEqual(['document']);
+    });
+
+    it('lists the roles by edition with the account, and keeps them out of where the panel opens', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER);
+      store.panels = { platformAdmin: false, slugs: ['2027'], reviewing: [], roles: [{ eventSlug: '2027', role: 'ORGANIZER' }] };
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.user.roles).toEqual([{ eventSlug: '2027', role: 'ORGANIZER' }]);
+      expect(data.panels).toEqual({ platformAdmin: false, slugs: ['2027'], reviewing: [] });
+      store.panels = { platformAdmin: false, slugs: [], reviewing: [] };
+      const none = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(none.user).toMatchObject({ roles: [], otherEmails: [] });
+    });
+  });
+
   it('never takes a registration that already belongs to another account', async () => {
     const { deps, auth, store } = setup();
     const token = auth.login(USER);

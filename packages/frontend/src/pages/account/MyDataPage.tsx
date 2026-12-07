@@ -1,0 +1,236 @@
+import { formatCpf } from '@sieamb/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { ProfileForm } from '../../components/account/ProfileForm';
+import { Loading, PageLoading } from '../../components/shared/Loading';
+import { PageHeader } from '../../components/shared/PageHeader';
+import { Processing } from '../../components/shared/Processing';
+import { useAuth } from '../../contexts/AuthContext';
+import { useEvent } from '../../contexts/EventContext';
+import {
+  accountErrorText,
+  fetchAccount,
+  saveProfile,
+  type Account,
+  type AccountRegistration,
+  type ProfileInput,
+  type RegistrationDifference,
+} from '../../services/account';
+import { NotFoundPage } from '../NotFoundPage';
+import '../../components/registration/RegistrationForm.css';
+import './Account.css';
+import { useAccountPaths } from './useAccountPaths';
+
+/** A CPF as people write it; a passport with the country it is from. */
+const documentText = (form: { cpf: string | null; passport: string | null; country: string }): string =>
+  [form.cpf ? formatCpf(form.cpf) : null, form.passport ? `${form.passport} (${form.country})` : null]
+    .filter(Boolean)
+    .join(' · ');
+
+/** What was typed in the registration form, with each line that is not what the account says marked. */
+function RegistrationData({
+  registration,
+  contact,
+  onUseName,
+}: {
+  registration: AccountRegistration;
+  contact: string;
+  /** Takes the registration's name into the account; answers with what went wrong, if anything. */
+  onUseName: (name: string) => Promise<string | null>;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [used, setUsed] = useState(false);
+  const { form } = registration;
+  const differences = registration.differences ?? [];
+  const differs = (what: RegistrationDifference) => differences.includes(what);
+
+  const takeName = async () => {
+    if (!form) return;
+    setBusy(true);
+    setError(null);
+    const problem = await onUseName(form.fullName);
+    setBusy(false);
+    if (problem) setError(problem);
+    else setUsed(true);
+  };
+
+  const line = (label: string, value: string | null, what?: RegistrationDifference) =>
+    value ? (
+      <>
+        <dt>{label}</dt>
+        <dd className={what && differs(what) ? 'account__data-differs' : undefined} data-differs={what && differs(what) ? what : undefined}>
+          {value}
+          {what && differs(what) && <span className="account__data-flag"> {t('account.data.differs')}</span>}
+        </dd>
+      </>
+    ) : null;
+
+  return (
+    <div className="account__card" data-testid="registration-data">
+      <h3>{registration.eventName}</h3>
+      <dl className="account__data">
+        {form && line(t('registration.fullName'), form.fullName, 'name')}
+        {form && line(t('registration.email'), form.email, 'email')}
+        {form && line(t('account.document.title'), documentText(form), 'document')}
+        {form && line(t('registration.institution'), form.institution)}
+        {line(
+          t('registration.category'),
+          t(`registration.categories.${registration.category}`, { defaultValue: registration.category }),
+        )}
+        {line(
+          t('registration.modality'),
+          t(`registration.modalities.${registration.modality}`, { defaultValue: registration.modality }),
+        )}
+        {line(t('account.data.state'), t(`account.area.states.${registration.state}`))}
+      </dl>
+      {form && differences.length === 0 && !used && <p className="reg-form__hint">{t('account.data.same')}</p>}
+      {differs('name') && form && (
+        <div className="account__notice" role="status" data-testid="difference-name">
+          <p>{t('account.data.differences.name')}</p>
+          <div className="account__actions">
+            <button className="account__button" type="button" disabled={busy} onClick={() => void takeName()}>
+              {t('account.data.useName')}
+            </button>
+            <Processing when={busy} />
+          </div>
+        </div>
+      )}
+      {used && (
+        <p className="account__notice account__notice--ok" role="status">
+          {t('account.data.nameUsed')}
+        </p>
+      )}
+      {error && (
+        <p className="reg-form__error reg-form__error--global" role="alert">
+          {error}
+        </p>
+      )}
+      {(['email', 'document'] as const)
+        .filter((what) => differs(what))
+        .map((what) => (
+          <p className="account__notice" role="status" key={what} data-testid={`difference-${what}`}>
+            {t(`account.data.differences.${what}`)} {t('account.data.askOrganisers')}{' '}
+            <Link to={contact}>{t('account.data.contact')}</Link>
+          </p>
+        ))}
+    </div>
+  );
+}
+
+/** `/:event/meus-dados`: what the site holds about the person, next to what their registration says (#369). */
+export function MyDataPage() {
+  const { t } = useTranslation();
+  const auth = useAuth();
+  const { event } = useEvent();
+  const paths = useAccountPaths();
+  const location = useLocation();
+  const { accessToken } = auth;
+  const [account, setAccount] = useState<Account | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const message = useCallback((err: unknown) => accountErrorText(t, err), [t]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    fetchAccount(accessToken)
+      .then((data) => active && setAccount(data))
+      .catch((err: unknown) => active && setError(message(err)));
+    return () => {
+      active = false;
+    };
+  }, [accessToken, message]);
+
+  if (!auth.enabled) return <NotFoundPage />;
+  if (auth.loading) return <PageLoading title={t('account.data.title')} />;
+  if (!paths.ready) return null;
+  if (!accessToken) {
+    return <Navigate to={`${paths.login}?next=${encodeURIComponent(location.pathname)}`} replace />;
+  }
+
+  const save = async (input: ProfileInput): Promise<string | null> => {
+    try {
+      setAccount(await saveProfile(accessToken, input));
+      return null;
+    } catch (err) {
+      return message(err);
+    }
+  };
+
+  const here = account?.registrations.filter((r) => r.eventSlug === event?.slug) ?? [];
+  const roles = [...new Set((account?.user.roles ?? []).filter((r) => r.eventSlug === event?.slug).map((r) => r.role))];
+  const otherEmails = account?.user.otherEmails ?? [];
+  const waiting = account?.suggestions.some((s) => s.eventSlug === event?.slug) ?? false;
+
+  return (
+    <>
+      <PageHeader title={t('account.data.title')} />
+      <section className="section">
+        <div className="container account">
+          {error && (
+            <p className="reg-form__error reg-form__error--global" role="alert">
+              {error}
+            </p>
+          )}
+          {!account && !error && <Loading />}
+          {account && (
+            <>
+              {account.user.documentMissing && (
+                <div className="account__notice" role="status" data-testid="document-missing">
+                  <h2>{t('account.document.missingTitle')}</h2>
+                  <p>{t('account.document.missingBody')}</p>
+                </div>
+              )}
+
+              <h2>{t('account.data.accountTitle')}</h2>
+              <ProfileForm account={account} onSave={save} />
+              {(otherEmails.length > 0 || roles.length > 0) && (
+                <dl className="account__data" data-testid="account-extra">
+                  {otherEmails.length > 0 && (
+                    <>
+                      <dt>{t('account.data.otherEmails')}</dt>
+                      <dd>{otherEmails.join(', ')}</dd>
+                    </>
+                  )}
+                  {roles.length > 0 && (
+                    <>
+                      <dt>{t('account.data.roles')}</dt>
+                      <dd>{roles.map((role) => t(`panel.roles.${role}`, { defaultValue: role })).join(', ')}</dd>
+                    </>
+                  )}
+                </dl>
+              )}
+
+              <h2 className="account__section">{t('account.data.registrationTitle')}</h2>
+              {here.map((r) => (
+                <RegistrationData
+                  key={r.id}
+                  registration={r}
+                  contact={paths.contact}
+                  onUseName={(fullName) => save({ fullName })}
+                />
+              ))}
+              {here.length === 0 && (
+                <div className="account__card" data-testid="no-registration">
+                  {/* A registration under another e-mail is joined in Minha área, where the question is asked. */}
+                  <p>{waiting ? t('account.data.found') : t('account.area.none')}</p>
+                  <div className="account__actions">
+                    <Link className="account__button" to={waiting ? paths.area : paths.register}>
+                      {waiting ? t('account.area.title') : t('account.area.registerCta')}
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              <p className="account__links account__section">
+                <Link to={paths.area}>{t('account.area.title')}</Link>
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}

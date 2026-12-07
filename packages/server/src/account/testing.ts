@@ -42,6 +42,7 @@ export interface FakeRegistration extends RegistrationMatch {
   country: string;
   payments: OwnRegistration['payments'];
   manualStatus?: OwnRegistration['manualStatus'];
+  institution?: string | null;
 }
 
 let seq = 0;
@@ -160,6 +161,12 @@ export class FakeAccountStore implements AccountStore {
         category: 'ESTUDANTE_POS',
         modality: 'ONLINE',
         createdAt: r.createdAt,
+        fullName: r.fullName,
+        email: r.email,
+        cpf: r.cpf,
+        passport: r.passport,
+        country: r.country,
+        institution: r.institution ?? null,
         payToken: `pay-${r.id}`,
         manualStatus: r.manualStatus ?? null,
         payments: r.payments,
@@ -229,7 +236,11 @@ export class FakeAccountStore implements AccountStore {
     for (const n of this.notices) if (n.userId === userId && !n.readAt) n.readAt = now.toISOString();
   }
   invitesApplied: string[] = [];
-  panels = { platformAdmin: false, slugs: [] as string[], reviewing: [] as string[] };
+  panels: { platformAdmin: boolean; slugs: string[]; reviewing: string[]; roles?: { eventSlug: string; role: string }[] } = {
+    platformAdmin: false,
+    slugs: [],
+    reviewing: [],
+  };
   async applyRoleInvites(_userId: string, email: string) {
     this.invitesApplied.push(email);
   }

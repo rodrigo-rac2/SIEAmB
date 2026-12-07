@@ -50,6 +50,23 @@ export interface AccountUser {
   documentMissing?: boolean;
   /** What was typed when the account was asked for, to confirm or correct. */
   pendingDocument?: { cpf: string | null; passport: string | null; country: string | null } | null;
+  /** The other addresses that are the person's (ADR-011). */
+  otherEmails?: string[];
+  /** What the person is in each edition. */
+  roles?: { eventSlug: string; role: string }[];
+}
+
+/** Where a registration says something else than the account it belongs to (#369). */
+export type RegistrationDifference = 'name' | 'email' | 'document';
+
+/** What was typed in a registration form. */
+export interface RegistrationFormData {
+  fullName: string;
+  email: string;
+  cpf: string | null;
+  passport: string | null;
+  country: string;
+  institution: string | null;
 }
 
 /** What a form holds for a document, as typed. */
@@ -70,6 +87,8 @@ export interface AccountRegistration {
   amountCents: number | null;
   payToken: string | null;
   paymentId: string | null;
+  form?: RegistrationFormData;
+  differences?: RegistrationDifference[];
 }
 
 export interface AccountSuggestion {

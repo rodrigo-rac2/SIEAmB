@@ -151,11 +151,15 @@ test.describe('accounts @accounts', () => {
     // Papers come first; the reminder that the person is not registered sits at the end (#246).
     await expect(page.getByTestId('area-papers').getByRole('link', { name: 'Enviar novo trabalho' })).toHaveAttribute('href', `/${EVENT}/meus-trabalhos/novo`);
     await expect(page.getByTestId('no-registration')).toBeVisible();
+    await expect(page.getByTestId('document-missing')).toHaveCount(0);
+    // The person's data has a page of its own (#369): the document is the account's now, shown and locked.
+    await page.getByTestId('area-data').getByRole('link', { name: 'Meus dados' }).click();
+    await expect(page).toHaveURL(new RegExp(`/${EVENT}/meus-dados$`));
     await expect(page.getByLabel('Nome completo')).toHaveValue('Conta de Teste E2E');
-    // The document is the account's now, shown and locked, and nothing waits any more.
     await expect(page.getByLabel('CPF')).toHaveValue(typedCpf);
     await expect(page.getByLabel('CPF')).toBeDisabled();
     await expect(page.getByTestId('document-missing')).toHaveCount(0);
+    await expect(page.getByTestId('no-registration')).toContainText('Você ainda não está inscrito nesta edição.');
     expect(await admin<{ cpf: string | null }[]>(`/rest/v1/users?email=eq.${encodeURIComponent(email)}&select=cpf`)).toEqual([{ cpf }]);
     expect(await admin<unknown[]>(`/rest/v1/signup_documents?email=eq.${encodeURIComponent(email)}&select=email`)).toEqual([]);
 
@@ -178,6 +182,17 @@ test.describe('accounts @accounts', () => {
       'href',
       new RegExp(`/${EVENT}/inscricoes/pagar\\?t=[0-9a-f-]{36}$`),
     );
+    // And in Meus dados, next to the account: made from the account, it says the same in every line.
+    await page.goto(`/${EVENT}/meus-dados`);
+    const data = page.getByTestId('registration-data');
+    await expect(data).toContainText('Conta de Teste E2E');
+    await expect(data).toContainText(email);
+    await expect(data).toContainText(typedCpf);
+    await expect(data).toContainText('Aguardando pagamento');
+    await expect(data).toContainText('Os dados da inscrição conferem com os da conta.');
+    await expect(data.locator('[data-differs]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await page.goto(`/${EVENT}/minha-area`);
 
     // 7. The used link is spent, and opening it again does not log the person out.
     await page.goto(`/${EVENT}/conta/confirmar?token_hash=${link.hashed_token}&type=signup`);
@@ -195,7 +210,7 @@ test.describe('accounts @accounts', () => {
     await expect(account.getByRole('list')).toBeHidden();
     await name.click();
     await expect(name).toHaveAttribute('aria-expanded', 'true');
-    await expect(account.getByRole('listitem')).toHaveText(['Minha área', 'Meus trabalhos', 'Sair']);
+    await expect(account.getByRole('listitem')).toHaveText(['Minha área', 'Meus dados', 'Meus trabalhos', 'Sair']);
     // The list is in front of the white menu row, not behind it: its first link can really be pressed.
     await account.getByRole('link', { name: 'Minha área' }).click({ trial: true });
     await expect(page.getByTestId('topbar-panel')).toHaveCount(0);
@@ -250,14 +265,20 @@ test.describe('accounts @accounts', () => {
     await logIn(page, accountEmail);
     await expect(page.getByTestId('no-registration')).toBeVisible();
 
-    // Saving the CPF raises the question, with the other address masked.
+    // Saving the CPF, in Meus dados, raises the question: the page says a registration was found, never under which address.
+    await page.goto(`/${EVENT}/meus-dados`);
     await page.getByLabel('CPF').fill(cpf);
     await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByLabel('CPF')).toBeDisabled();
+    const found = page.getByTestId('no-registration');
+    await expect(found).toContainText('Há uma inscrição com o seu documento, feita com outro e-mail.');
+    expect(await page.content()).not.toContain(oldEmail);
+    await found.getByRole('link', { name: 'Minha área' }).click();
+    // Minha área asks, with the other address masked.
     const suggestion = page.getByTestId('suggestion-card');
     await expect(suggestion).toContainText('e•••@sieamb.org');
     await expect(suggestion).not.toContainText(oldEmail);
     await expect(page.getByTestId('registration-card')).toHaveCount(0);
-    await expect(page.getByLabel('CPF')).toBeDisabled();
 
     // Saying yes does not link anything yet: it only asks for the proof.
     await suggestion.getByRole('button', { name: 'Sim, é minha' }).click();
@@ -287,6 +308,21 @@ test.describe('accounts @accounts', () => {
     await page.getByRole('link', { name: 'Minha área' }).last().click();
     await expect(page.getByTestId('registration-card')).toContainText('Aguardando pagamento');
     await expect(page.getByTestId('suggestion-card')).toHaveCount(0);
+
+    // Meus dados shows the joined registration next to the account and points out the name, typed
+    // differently in the form; one press takes it into the account (#369).
+    await page.goto(`/${EVENT}/meus-dados`);
+    const data = page.getByTestId('registration-data');
+    await expect(data.locator('[data-differs="name"]')).toContainText('Pessoa de Teste E2E');
+    await expect(data.locator('[data-differs="document"]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await data.getByRole('button', { name: 'Usar este nome na conta' }).click();
+    await expect(data).toContainText('Nome da conta atualizado.');
+    await expect(page.getByLabel('Nome completo')).toHaveValue('Pessoa de Teste E2E');
+    await expect(data.locator('[data-differs="name"]')).toHaveCount(0);
+    expect(await admin<{ full_name: string }[]>(`/rest/v1/users?id=eq.${userId}&select=full_name`)).toEqual([{ full_name: 'Pessoa de Teste E2E' }]);
+    // The first name in the top bar follows, without a reload.
+    await expect(page.getByTestId('account-menu')).toHaveText('Pessoa');
   });
 
   test('the registration form stops a CPF that already has a registration under another e-mail', async ({ page }) => {

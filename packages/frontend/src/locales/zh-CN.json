@@ -381,7 +381,6 @@
       "payCta": "支付注册费",
       "followPayment": "查看付款",
       "registeredOn": "注册于 {{date}}",
-      "profileTitle": "我的资料",
       "country": "护照签发国家",
       "documentHint": "请填写 CPF 或护照。保存后只能由组委会修改。",
       "documentLockedHint": "如需更正证件，请联系组委会。",
@@ -425,6 +424,27 @@
       "confirm": "请核对您的证件。保存后只能由组委会修改。",
       "missingTitle": "请填写证件",
       "missingBody": "投稿需要先填写证件。"
+    },
+    "data": {
+      "title": "我的资料",
+      "areaBody": "姓名、邮箱、证件及您的报名资料。",
+      "accountTitle": "账户",
+      "otherEmails": "其他邮箱",
+      "roles": "本届中的角色",
+      "registrationTitle": "本届报名",
+      "state": "状态",
+      "same": "报名资料与账户一致。",
+      "differs": "与账户不同",
+      "differences": {
+        "name": "报名所填姓名与账户不同。",
+        "email": "报名所用邮箱不在账户中。",
+        "document": "报名所填证件与账户不同。"
+      },
+      "useName": "在账户中使用此姓名",
+      "nameUsed": "账户姓名已更新。",
+      "askOrganisers": "如需更正，请联系组委会。",
+      "contact": "联系",
+      "found": "有一条使用您证件、以其他邮箱提交的报名。请在“我的主页”中确认。"
     }
   },
   "papers": {
@@ -541,7 +561,7 @@
       "coauthor_limit": "{{name}} 已是 {{max}} 篇论文的合作者，已达征稿通知的上限。",
       "duplicate_title": "其中一位作者已提交过同名论文（第 {{number}} 号）。每篇论文只能提交一次。",
       "upload_failed": "无法上传文件。请检查网络连接后重试。",
-      "document_required": "请先在“我的专区”填写 CPF 或护照再投稿。",
+      "document_required": "请先在“我的资料”填写 CPF 或护照再投稿。",
       "author_document_required": "请填写 {{name}} 的 CPF 或护照。",
       "author_invalid_cpf": "{{name}} 的 CPF 无效。",
       "author_invalid_passport": "{{name}} 的护照无效。",
@@ -551,7 +571,7 @@
     "count_one": "{{count}} 篇论文",
     "count_other": "{{count}} 篇论文",
     "readOnly": "仅提交者可修改",
-    "documentMissing": "请在“我的专区”填写 CPF 或护照，以便投稿和查看稿件。",
+    "documentMissing": "请在“我的资料”填写 CPF 或护照，以便投稿和查看稿件。",
     "documentMissingCta": "填写证件",
     "waitingOtherDocument_one": "有 {{count}} 篇稿件以其他证件将您列为作者。请联系投稿人更正。",
     "waitingOtherDocument_other": "有 {{count}} 篇稿件以其他证件将您列为作者。请联系投稿人更正。",
