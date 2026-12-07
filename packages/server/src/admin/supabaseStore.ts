@@ -118,7 +118,9 @@ const unique = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ACCOUNT_COLUMNS = 'id,email,full_name,institution,cpf,passport,country,is_platform_admin';
+const ACCOUNT_COLUMNS = 'id,email,full_name,institution,cpf,passport,country,is_platform_admin,user_emails!user_emails_user_id_fkey(email,is_primary,confirmed_at,created_at)';
+/** An address counts when it is the login address or was confirmed (ADR-011). */
+const COUNTS = 'or=(is_primary.is.true,confirmed_at.not.is.null)';
 interface AccountRow {
   id: string;
   email: string;
@@ -128,10 +130,15 @@ interface AccountRow {
   passport: string | null;
   country: string;
   is_platform_admin: boolean;
+  user_emails: { email: string; is_primary: boolean; confirmed_at: string | null; created_at: string }[] | null;
 }
 const toAccount = (row: AccountRow): Account => ({
   id: row.id,
   email: row.email,
+  otherEmails: (row.user_emails ?? [])
+    .filter((e) => !e.is_primary && e.confirmed_at !== null)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((e) => e.email),
   fullName: row.full_name,
   institution: row.institution,
   cpf: row.cpf,
@@ -371,6 +378,35 @@ export class SupabaseAdminStore implements AdminStore {
     }
   }
 
+  async addEmail(userId: string, email: string, by: string, now: Date): Promise<void> {
+    try {
+      await this.rest.request<unknown>('user_emails', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          user_id: userId,
+          email: email.toLowerCase(),
+          is_primary: false,
+          confirmed_at: now.toISOString(),
+          source: 'ADDED_BY_ADMIN',
+          created_by: by,
+          created_at: now.toISOString(),
+        }),
+      });
+    } catch (error) {
+      if (error instanceof RestError && error.code === UNIQUE_VIOLATION) throw new AccountConflictError();
+      throw error;
+    }
+  }
+
+  async removeEmail(userId: string, email: string): Promise<boolean> {
+    const rows = await this.rest.request<{ id: string }[]>(
+      `user_emails?user_id=eq.${q(userId)}&email=eq.${q(email.toLowerCase())}&is_primary=is.false&select=id`,
+      { method: 'DELETE', headers: { Prefer: 'return=representation' } },
+    );
+    return rows.length > 0;
+  }
+
   async shareAPaper(emailA: string, emailB: string): Promise<boolean> {
     const [a, b] = [emailA.toLowerCase(), emailB.toLowerCase()];
     if (a === b) return false;
@@ -418,10 +454,11 @@ export class SupabaseAdminStore implements AdminStore {
   }
 
   async findUserByEmail(email: string) {
-    const rows = await this.rest.request<{ id: string; email: string; full_name: string }[]>(
-      `users?email=eq.${q(email.toLowerCase())}&select=id,email,full_name&limit=1`,
+    const rows = await this.rest.request<{ user: { id: string; email: string; full_name: string } | null }[]>(
+      `user_emails?email=eq.${q(email.toLowerCase())}&${COUNTS}&select=user:users!user_emails_user_id_fkey(id,email,full_name)&limit=1`,
     );
-    return rows[0] ? { id: rows[0].id, email: rows[0].email, fullName: rows[0].full_name } : null;
+    const user = rows[0]?.user;
+    return user ? { id: user.id, email: user.email, fullName: user.full_name } : null;
   }
 
   /** Giving a role someone already has is not an error. */
@@ -540,7 +577,10 @@ export class SupabaseAdminStore implements AdminStore {
     const found: { id: string; email: string }[] = [];
     for (let i = 0; i < emails.length; i += 100) {
       const list = emails.slice(i, i + 100).map((e) => `"${e.replace(/["\\]/g, '')}"`).join(',');
-      found.push(...(await this.rest.request<{ id: string; email: string }[]>(`users?email=in.(${q(list)})&select=id,email`)));
+      const rows = await this.rest.request<{ user: { id: string; email: string } | null }[]>(
+        `user_emails?email=in.(${q(list)})&${COUNTS}&select=user:users!user_emails_user_id_fkey(id,email)`,
+      );
+      for (const { user } of rows) if (user && !found.some((f) => f.id === user.id)) found.push(user);
     }
     return found;
   }

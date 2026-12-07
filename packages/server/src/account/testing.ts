@@ -141,6 +141,15 @@ export class FakeAccountStore implements AccountStore {
     }
     return linked;
   }
+  /** Other addresses that count, by account id (ADR-011). */
+  otherEmails = new Map<string, string[]>();
+  async listEmails(userId: string) {
+    const primary = this.profiles.get(userId)?.email;
+    return [...(primary ? [primary] : []), ...(this.otherEmails.get(userId) ?? [])];
+  }
+  async findSecondaryEmailOwner(email: string) {
+    return [...this.otherEmails].find(([, list]) => list.includes(email.toLowerCase()))?.[0] ?? null;
+  }
   async listRegistrations(userId: string): Promise<OwnRegistration[]> {
     return this.registrations
       .filter((r) => r.userId === userId)

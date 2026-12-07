@@ -1028,6 +1028,33 @@ describe('people tab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Esse e-mail já foi confirmado.');
   });
 
+  it('shows a person\'s other e-mails to everyone, and only the owner takes one off, after confirming (#377)', async () => {
+    const withOther = (role: 'ADMIN' | 'ORGANIZER', owner = false) => {
+      const data = members(role, owner);
+      data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, otherEmails: ['pessoa@gmail.com'] } : a));
+      return data;
+    };
+    stubApi({ members: withOther('ADMIN') });
+    const asAdmin = panel('people');
+    const seen = await row('Pessoa Comum');
+    expect(within(seen).getByTestId('account-other-email')).toHaveTextContent('Outro e-mail: pessoa@gmail.com');
+    expect(screen.getAllByTestId('account-other-email')).toHaveLength(1);
+    expect(within(seen).queryByRole('button', { name: 'Remover pessoa@gmail.com' })).not.toBeInTheDocument();
+    asAdmin.unmount();
+
+    const calls = stubApi({ members: withOther('ADMIN', true), 'account-email-remove': { body: { ok: true } } });
+    panel('people');
+    const pessoa = await row('Pessoa Comum');
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Remover pessoa@gmail.com' }));
+    expect(pessoa).toHaveTextContent('Remover pessoa@gmail.com desta conta?');
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Cancelar' }));
+    expect(calls.some((c) => c.url.endsWith('account-email-remove'))).toBe(false);
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Remover pessoa@gmail.com' }));
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Sim, remover' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('pessoa@gmail.com removido da conta.');
+    expect(calls.find((c) => c.url.endsWith('account-email-remove'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'pessoa@gmail.com' });
+  });
+
   it('an administrator is offered neither the e-mail, the CPF nor a typed password (#272)', async () => {
     stubApi({ members: members() });
     panel('people');
@@ -1300,6 +1327,63 @@ describe('registration and papers side by side, and reminders (#225)', () => {
     mount('/2027/painel/trabalhos', <PanelPage tab="papers" />);
     await screen.findByTestId('panel-counts');
     expect(screen.queryByTestId('same-document')).not.toBeInTheDocument();
+  });
+
+  it('keeps an address in the account that holds the document, only after confirming (#377)', async () => {
+    const sameDocument = [
+      {
+        cpf: '52998224725',
+        passport: null,
+        country: null,
+        userId: 'u-ana',
+        lines: [
+          { email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [2], canKeep: true },
+          { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [6], canKeep: false },
+        ],
+      },
+      // No account holds this document: there is nowhere to keep an address.
+      { cpf: '11144477735', passport: null, country: null, userId: null, lines: [{ email: 'b@x.org', fullName: 'B', papers: [1], canKeep: false }, { email: 'b@y.org', fullName: 'B', papers: [3], canKeep: false }] },
+    ];
+    const calls = stubApi({
+      members: members('ADMIN'),
+      submissions: { body: { role: 'ADMIN', counts: { total: 0, withdrawn: 0 }, submissions: [], sameDocument } },
+      'account-email-add': { body: { ok: true, changed: true } },
+    });
+    mount('/2027/painel/trabalhos', <PanelPage tab="papers" />);
+    const notice = await screen.findByTestId('same-document');
+    // Offered for the address without an account only.
+    expect(within(notice).getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(within(notice).getByRole('button', { name: 'Guardar ana@ufrn.br na conta' }));
+    expect(notice).toHaveTextContent('Guardar ana@ufrn.br na conta desta pessoa?');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Cancelar' }));
+    expect(calls.some((c) => c.url.endsWith('account-email-add'))).toBe(false);
+    await userEvent.click(within(notice).getByRole('button', { name: 'Guardar ana@ufrn.br na conta' }));
+    await userEvent.click(within(notice).getByRole('button', { name: 'Sim, guardar' }));
+    expect(await screen.findByTestId('email-kept')).toHaveTextContent('ana@ufrn.br guardado na conta.');
+    expect(calls.find((c) => c.url.endsWith('account-email-add'))!.body).toEqual({ eventSlug: '2027', userId: 'u-ana', email: 'ana@ufrn.br' });
+  });
+
+  it('says why an address cannot be kept (#377)', async () => {
+    stubApi({
+      members: members('ADMIN'),
+      submissions: {
+        body: {
+          role: 'ADMIN',
+          counts: { total: 0, withdrawn: 0 },
+          submissions: [],
+          sameDocument: [{ cpf: '52998224725', passport: null, country: null, userId: 'u-ana', lines: [{ email: 'ana@ufrn.br', fullName: 'Ana', papers: [2], canKeep: true }, { email: 'ana@gmail.com', fullName: 'Ana', papers: [6], canKeep: false }] }],
+        },
+      },
+      'account-email-add': { status: 409, body: { error: 'email_not_same_person' } },
+    });
+    mount('/2027/painel/trabalhos', <PanelPage tab="papers" />);
+    const notice = await screen.findByTestId('same-document');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Guardar ana@ufrn.br na conta' }));
+    await userEvent.click(within(notice).getByRole('button', { name: 'Sim, guardar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nada nesta edição liga esse e-mail ao documento da conta.');
+    expect(screen.queryByTestId('email-kept')).not.toBeInTheDocument();
+    // The offer is back, to try again or leave.
+    expect(within(notice).getByRole('button', { name: 'Guardar ana@ufrn.br na conta' })).toBeEnabled();
   });
 
   it('opens the papers list already filtered to the person, with each author’s registration beside the name', async () => {

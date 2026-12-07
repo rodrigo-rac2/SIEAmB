@@ -326,10 +326,16 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
   // An author is the person of a registration by the address or by the document (ADR-010,
   // decision 11): someone registered under another e-mail is still registered. A passport
   // registered before the form asked for its country (stored as BR) matches by the number.
+  // And by any address of the person's list (ADR-011): a paper may list one, the registration another.
+  const accounts = await deps.store.listAccounts();
+  const holderOf = new Map<string, Account>();
+  for (const account of accounts) for (const address of [account.email.toLowerCase(), ...account.otherEmails]) holderOf.set(address, account);
   type Line = AdminSubmission['authors'][number];
   const registrationOf = (a: Line): RegistrationState | null => {
+    const person = holderOf.get(a.email);
     const found =
       registrations.find((r) => r.email === a.email) ??
+      (person ? registrations.find((r) => r.userId === person.id || holderOf.get(r.email) === person) : undefined) ??
       (a.cpf ? registrations.find((r) => r.cpf === a.cpf) : undefined) ??
       (a.passport ? registrations.find((r) => r.passport === a.passport && (r.country === a.country || r.country === 'BR')) : undefined);
     return found?.state ?? null;
@@ -339,6 +345,7 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
   const admin = ctx.role === 'ADMIN';
   // The same document under more than one address, among the papers that stand: one person
   // listed in two ways. The limits already count them as one; this is for someone to look.
+  // Addresses of one person's list are one address here, the one they log in with (ADR-011).
   const sameDocument = new Map<string, { cpf: string | null; passport: string | null; country: string | null; lines: Map<string, { email: string; fullName: string; papers: number[] }> }>();
   for (const paper of all.filter((s) => !s.deletedAt)) {
     for (const a of paper.authors) {
@@ -351,21 +358,27 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
           country: byCpf ? null : (a.country ?? null),
           lines: new Map(),
         };
-        const line = group.lines.get(a.email) ?? { email: a.email, fullName: a.fullName, papers: [] };
-        line.papers.push(paper.number);
-        group.lines.set(a.email, line);
+        const address = holderOf.get(a.email)?.email ?? a.email;
+        const line = group.lines.get(address) ?? { email: address, fullName: a.fullName, papers: [] };
+        if (!line.papers.includes(paper.number)) line.papers.push(paper.number);
+        group.lines.set(address, line);
         sameDocument.set(key, group);
       }
     }
   }
   // The account that holds a listed document under yet another address is the same person too
   // (#357): shown with no paper, since the place waits until the line says the account's e-mail.
+  // That account is where an address of the group can be kept: `userId` says which, and
+  // `canKeep` marks the addresses that have no account of their own.
+  const keeper = new Map<string, Account>();
   if (admin && sameDocument.size > 0) {
-    for (const account of await deps.store.listAccounts()) {
+    for (const account of accounts) {
       const keys = [account.cpf ? `cpf:${account.cpf}` : null, account.passport ? `passport:${account.country}:${account.passport}` : null];
       for (const key of keys) {
         const group = key ? sameDocument.get(key) : undefined;
-        if (group && !group.lines.has(account.email)) group.lines.set(account.email, { email: account.email, fullName: account.fullName, papers: [] });
+        if (!group || !key) continue;
+        keeper.set(key, account);
+        if (!group.lines.has(account.email)) group.lines.set(account.email, { email: account.email, fullName: account.fullName, papers: [] });
       }
     }
   }
@@ -377,9 +390,15 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
     // To administrators only: it is made of documents.
     ...(admin
       ? {
-          sameDocument: [...sameDocument.values()]
-            .filter((g) => g.lines.size > 1)
-            .map((g) => ({ cpf: g.cpf, passport: g.passport, country: g.country, lines: [...g.lines.values()] })),
+          sameDocument: [...sameDocument]
+            .filter(([, g]) => g.lines.size > 1)
+            .map(([key, g]) => ({
+              cpf: g.cpf,
+              passport: g.passport,
+              country: g.country,
+              userId: keeper.get(key)?.id ?? null,
+              lines: [...g.lines.values()].map((l) => ({ ...l, canKeep: keeper.has(key) && !holderOf.has(l.email) })),
+            })),
         }
       : {}),
     submissions: all.map((s) => ({
@@ -581,7 +600,8 @@ async function accountUpdate(request: Request, deps: AdminDeps): Promise<Respons
   if (fields.length === 0) return json(200, { ok: true, changed: false });
   // An address another account already has (#289): asked here, because Supabase Auth answers it with
   // a 500 and a database error, not with a clear "in use".
-  if (patch.email && (await deps.store.findUserByEmail(patch.email))) return json(409, { error: 'email_in_use' });
+  // An address of the person's own list is theirs to log in with (ADR-011): it becomes the primary one.
+  if (patch.email && ((await deps.store.findUserByEmail(patch.email))?.id ?? target.id) !== target.id) return json(409, { error: 'email_in_use' });
   // Nor an address that is already another author of one of this person's papers: their line
   // could not take it (ADR-010).
   if (patch.email && (await deps.store.shareAPaper(target.email, patch.email))) return json(409, { error: 'email_in_paper' });
@@ -601,7 +621,10 @@ async function accountUpdate(request: Request, deps: AdminDeps): Promise<Respons
     const cpf = patch.cpf !== undefined ? patch.cpf : target.cpf;
     const passport = patch.passport !== undefined ? patch.passport : target.passport;
     const country = patch.passport ? (patch.country ?? null) : patch.passport === null ? null : target.country;
-    await deps.store.syncAuthorLines(target.email, patch.email ?? target.email, cpf || passport ? { cpf, passport, country } : null);
+    const document = cpf || passport ? { cpf, passport, country } : null;
+    await deps.store.syncAuthorLines(target.email, patch.email ?? target.email, document);
+    // The lines under the person's other addresses take the document too (ADR-011).
+    for (const other of target.otherEmails) if (other !== patch.email) await deps.store.syncAuthorLines(other, other, document);
   }
   await audit(deps, ctx, 'account.update', 'user', target.id, { email: target.email, fields, ...(patch.email ? { newEmail: patch.email } : {}) });
   // A changed address is told to the old one, which is where a surprised owner of the account would look.
@@ -771,6 +794,8 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
       .map((a) => ({
         userId: a.id,
         email: a.email,
+        /** The person's other addresses (ADR-011); only the owner takes one off. */
+        otherEmails: a.otherEmails,
         fullName: a.fullName,
         institution: a.institution,
         // The document is only for the owner, who is the one who can reset it (#272).
@@ -782,6 +807,68 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
         unconfirmed: unconfirmed.has(a.id),
       })),
   });
+}
+
+/**
+ * Keeps one more address in a person's list (ADR-011, #377), from the notice "the same person
+ * under more than one e-mail". Only an address that this edition already shows to be the
+ * person's: a paper or a registration lists it with the document of the account. That, and
+ * the administrator's decision, is what makes it count without a confirmation link.
+ */
+async function accountEmailAdd(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const found = await onAccount(request, deps, body);
+  if ('response' in found) return found.response;
+  const { ctx, target } = found;
+  const email = text(body.email, 200).toLowerCase();
+  if (!isEmail(email)) return json(400, { error: 'invalid_email' });
+  if (email === target.email.toLowerCase() || target.otherEmails.includes(email)) return json(200, { ok: true, changed: false });
+  // An address with an account of its own is two accounts of one person: that is joined, not kept here.
+  if (await deps.store.findUserByEmail(email)) return json(409, { error: 'email_in_use' });
+  const sameAs = (cpf: string | null, passport: string | null, country: string | null) =>
+    (cpf !== null && cpf === target.cpf) || (passport !== null && target.passport !== null && passport === target.passport && country === target.country);
+  const listed =
+    (await deps.store.listSubmissions(ctx.event.id)).some((s) => !s.deletedAt && s.authors.some((a) => a.email === email && sameAs(a.cpf ?? null, a.passport ?? null, a.country ?? null))) ||
+    (await deps.store.listRegistrations(ctx.event.id)).some((r) => !r.deletedAt && r.email === email && sameAs(r.cpf, r.passport, r.country));
+  if (!listed) return json(409, { error: 'email_not_same_person' });
+  // A paper that lists both addresses would have the person twice.
+  for (const own of [target.email, ...target.otherEmails]) {
+    if (await deps.store.shareAPaper(own, email)) return json(409, { error: 'email_in_paper' });
+  }
+  try {
+    await deps.store.addEmail(target.id, email, ctx.user.id, deps.now());
+  } catch (error) {
+    if (error instanceof AccountConflictError) return json(409, { error: 'email_in_use' });
+    throw error;
+  }
+  await audit(deps, ctx, 'account.email_add', 'user', target.id, { email: target.email, added: email });
+  if (target.id !== ctx.user.id) {
+    await sendThroughOutbox(
+      [
+        accountNotice(target.email, target.fullName, ctx.event.name, `account-email-add:${target.id}:${email}`, 'Outro e-mail foi guardado na sua conta', [
+          `A organização do ${ctx.event.name} guardou o endereço ${email} na sua conta, porque ele aparece com o seu documento em um trabalho ou em uma inscrição. O que estiver nesse endereço passa a aparecer na sua conta.`,
+          `Você continua entrando no site com ${target.email}.`,
+        ], loginUrl(deps, ctx)),
+      ],
+      deps,
+      deps.now(),
+    );
+    await notifyUsers([{ userId: target.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
+  }
+  return json(200, { ok: true, changed: true });
+}
+
+/** Takes an address off a person's list: the owner only, as with changing someone's e-mail (ADR-008 9a, ADR-011). */
+async function accountEmailRemove(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const found = await onAccount(request, deps, body);
+  if ('response' in found) return found.response;
+  const { ctx, target, owner } = found;
+  if (!owner) return json(403, { error: 'owner_only' });
+  const email = text(body.email, 200).toLowerCase();
+  if (!(await deps.store.removeEmail(target.id, email))) return json(404, { error: 'email_not_found' });
+  await audit(deps, ctx, 'account.email_remove', 'user', target.id, { email: target.email, removed: email });
+  return json(200, { ok: true });
 }
 
 async function memberChange(request: Request, deps: AdminDeps, add: boolean): Promise<Response> {
@@ -1004,6 +1091,8 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   'account-update': { POST: accountUpdate },
   'account-password-link': { POST: accountPasswordLink },
   'account-confirm-link': { POST: accountConfirmLink },
+  'account-email-add': { POST: accountEmailAdd },
+  'account-email-remove': { POST: accountEmailRemove },
   'account-password-set': { POST: accountPasswordSet },
   'member-add': { POST: (request, deps) => memberChange(request, deps, true) },
   'member-remove': { POST: (request, deps) => memberChange(request, deps, false) },

@@ -13,6 +13,9 @@ export interface Identity {
   passports: string[];
 }
 
+/** Whether the address is one of the account's (ADR-011): the one it logs in with, or another that counts. */
+export const holds = (account: { emails: readonly string[] }, email: string): boolean => account.emails.includes(email.toLowerCase());
+
 export const passportKey = (document: PersonDocument): string | null =>
   document.passport && document.country ? `${document.country}:${document.passport}` : null;
 
@@ -64,14 +67,16 @@ export type Standing =
 /**
  * Where an account stands on a line. The address proves the mailbox and the document says
  * who: both must agree. A line written before documents existed goes by the address alone.
+ * `emails` is every address of the account that counts (ADR-011): a line under any of them
+ * is a line of this address.
  */
-export function standingOn(line: StoredAuthor, email: string, document: PersonDocument): Standing {
-  if (line.email !== email) return 'none';
+export function standingOn(line: StoredAuthor, emails: readonly string[], document: PersonDocument): Standing {
+  if (!emails.includes(line.email)) return 'none';
   if (!hasDocument(line.document)) return 'attached';
   return compareDocuments(line.document, document) === 'match' ? 'attached' : 'waiting';
 }
 
 /** The line of a paper that is the account's own, if it has one that is attached. */
-export function ownLine(submission: Pick<Submission, 'authors'>, email: string, document: PersonDocument | null): StoredAuthor | null {
-  return submission.authors.find((a) => standingOn(a, email, document ?? NO_DOCUMENT) === 'attached') ?? null;
+export function ownLine(submission: Pick<Submission, 'authors'>, emails: readonly string[], document: PersonDocument | null): StoredAuthor | null {
+  return submission.authors.find((a) => standingOn(a, emails, document ?? NO_DOCUMENT) === 'attached') ?? null;
 }

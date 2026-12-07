@@ -84,7 +84,10 @@ export interface Member {
 /** An account of the site, whatever its roles. `owner` is the platform administrator. */
 export interface Account {
   id: string;
+  /** The address the account logs in with. */
   email: string;
+  /** The person's other addresses that count (ADR-011), lower case, oldest first. */
+  otherEmails: string[];
   fullName: string;
   institution: string | null;
   /** Digits only; null for someone who gave none. */
@@ -191,6 +194,13 @@ export interface AdminStore {
    */
   shareAPaper(emailA: string, emailB: string): Promise<boolean>;
   /**
+   * Keeps one more address in the person's list, as confirmed (ADR-011). Throws
+   * AccountConflictError when the address already counts for someone.
+   */
+  addEmail(userId: string, email: string, by: string, now: Date): Promise<void>;
+  /** Takes an address off the person's list; never the one they log in with. False when it was not there. */
+  removeEmail(userId: string, email: string): Promise<boolean>;
+  /**
    * Carries the owner's change of an account to that person's lines in papers (ADR-010):
    * the new address in place of the old one, and, when the account has a document, that
    * document on every line of the address. Without it the person's papers stop being theirs.
@@ -199,6 +209,7 @@ export interface AdminStore {
 
   listMembers(eventId: string): Promise<Member[]>;
   listInvites(eventId: string): Promise<Invite[]>;
+  /** The account that holds the address, as its login or as another address that counts (ADR-011). */
   findUserByEmail(email: string): Promise<{ id: string; email: string; fullName: string } | null>;
   addMember(eventId: string, userId: string, role: MemberRole, by: string): Promise<void>;
   removeMember(eventId: string, userId: string, role: MemberRole): Promise<void>;

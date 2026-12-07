@@ -69,14 +69,14 @@ describe('standingOn and ownLine', () => {
     ['her address, a document on the line, none on the account', line(1, 'Ana', 'ana@ufrn.br', cpfOnly(A)), NO_DOCUMENT, 'waiting'],
     ['her address, one kind in common and equal', line(1, 'Ana', 'ana@ufrn.br', cpfOnly(A)), { cpf: A, passport: 'AB123456', country: 'PT' }, 'attached'],
   ] as const)('%s: %s', (_name, author, document, expected) => {
-    expect(standingOn(author, 'ana@ufrn.br', document)).toBe(expected);
+    expect(standingOn(author, ['ana@ufrn.br'], document)).toBe(expected);
   });
 
   it('ownLine is the attached line, and nothing when the only line waits', () => {
     const paper = { authors: [line(1, 'L', 'l@x.org', cpfOnly(B)), line(2, 'Ana', 'ana@ufrn.br', cpfOnly(A))] };
-    expect(ownLine(paper, 'ana@ufrn.br', cpfOnly(A))?.position).toBe(2);
-    expect(ownLine(paper, 'ana@ufrn.br', cpfOnly(B))).toBeNull();
-    expect(ownLine(paper, 'ana@ufrn.br', null)).toBeNull();
-    expect(ownLine(paper, 'ninguem@x.org', cpfOnly(A))).toBeNull();
+    expect(ownLine(paper, ['ana@ufrn.br'], cpfOnly(A))?.position).toBe(2);
+    expect(ownLine(paper, ['ana@ufrn.br'], cpfOnly(B))).toBeNull();
+    expect(ownLine(paper, ['ana@ufrn.br'], null)).toBeNull();
+    expect(ownLine(paper, ['ninguem@x.org'], cpfOnly(A))).toBeNull();
   });
 });

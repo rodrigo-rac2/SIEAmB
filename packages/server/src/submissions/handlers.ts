@@ -14,7 +14,7 @@ import {
   type SubmissionEmailKind,
 } from './emails';
 import { UnreadableFileError, extensionOf, inspectFile } from './files';
-import { countPlaces, identityOf, ownLine, passportKey, standingOn, type Identity } from './identity';
+import { countPlaces, holds, identityOf, ownLine, passportKey, standingOn, type Identity } from './identity';
 import { maskEmail, openEmail, sealEmail } from './people';
 import {
   MODALITIES,
@@ -61,15 +61,16 @@ const site = (deps: SubmissionDeps) => deps.siteUrl.replace(/\/+$/, '');
 /** An author as anyone allowed to see the paper sees them: never with a document (ADR-010, decision 10). */
 const publicAuthor = ({ position, fullName, email }: StoredAuthor): Author => ({ position, fullName, email });
 
-/** Who is looking: the account, and the document that says who they are. */
+/** Who is looking: the account, the document that says who they are, and every address that is theirs (ADR-011). */
 interface Reader {
   user: AuthUser;
   document: PersonDocument;
+  emails: string[];
 }
 
 /** What a paper looks like to someone allowed to see it. */
-function view(submission: Submission, { user, document }: Reader, open: boolean, organiser = false) {
-  const mine = ownLine(submission, user.email, document);
+function view(submission: Submission, { user, document, emails }: Reader, open: boolean, organiser = false) {
+  const mine = ownLine(submission, emails, document);
   return {
     id: submission.id,
     number: submission.number,
@@ -117,13 +118,17 @@ async function context(
   const rules = event ? rulesFor(event.slug, deps.rules) : null;
   if (!event || !rules) return { response: json(404, { error: 'event_not_found' }) };
   const state = stateOf(rules, event.closedAt, deps.windowNow());
-  return { user: auth.user, document: await documentOf(auth.user, deps), event, rules, state, open: state === 'open' };
+  return { ...(await readerOf(auth.user, deps)), event, rules, state, open: state === 'open' };
 }
 
-/** The document of the logged-in account; empty for an account from before documents were asked for. */
-async function documentOf(user: AuthUser, deps: SubmissionDeps): Promise<PersonDocument> {
+/**
+ * The logged-in account as a reader: its document (empty for an account from before documents
+ * were asked for) and every address that is the person's.
+ */
+async function readerOf(user: AuthUser, deps: SubmissionDeps): Promise<Reader> {
   const account = (await deps.store.findAccountsByEmail([user.email])).find((a) => a.id === user.id);
-  return account?.document ?? NO_DOCUMENT;
+  const own = user.email.toLowerCase();
+  return { user, document: account?.document ?? NO_DOCUMENT, emails: [own, ...(account?.emails ?? []).filter((e) => e !== own)] };
 }
 
 /**
@@ -158,14 +163,14 @@ async function rules(request: Request, deps: SubmissionDeps): Promise<Response> 
 
 /** May see the paper as one of its people: whoever sent it, or an author whose line is theirs (decision 9). */
 const isAuthorOf = (submission: Submission, reader: Reader): boolean =>
-  submission.userId === reader.user.id || ownLine(submission, reader.user.email, reader.document) !== null;
+  submission.userId === reader.user.id || ownLine(submission, reader.emails, reader.document) !== null;
 
 async function mine(request: Request, deps: SubmissionDeps): Promise<Response> {
   const ctx = await context(request, deps, new URL(request.url).searchParams.get('eventSlug'));
   if ('response' in ctx) return ctx.response;
-  const { user, event, rules: r, document } = ctx;
-  // Every paper that counts for this person: by the address, or by the document under any address.
-  const who = identityOf([user.email], [document]);
+  const { user, event, rules: r, document, emails } = ctx;
+  // Every paper that counts for this person: by any of their addresses, or by the document under any address.
+  const who = identityOf(emails, [document]);
   const all = await deps.store.listByIdentity(event.id, who);
   const shown = all.filter((s) => isAuthorOf(s, ctx));
   const hidden = all.filter((s) => !isAuthorOf(s, ctx));
@@ -173,11 +178,11 @@ async function mine(request: Request, deps: SubmissionDeps): Promise<Response> {
   // Places that wait (decision 9). Listed with this address but another document: the paper
   // stays hidden until whoever sent it corrects the line. Listed with this document under
   // another address: the same, and the address is shown masked so the person can tell which.
-  const otherDocument = hidden.filter((s) => s.authors.some((a) => standingOn(a, user.email, document) === 'waiting')).length;
+  const otherDocument = hidden.filter((s) => s.authors.some((a) => standingOn(a, emails, document) === 'waiting')).length;
   const elsewhere = new Map<string, number>();
   for (const s of hidden) {
     for (const a of s.authors) {
-      if (a.email !== user.email && compareDocuments(a.document, document) === 'match') {
+      if (!emails.includes(a.email) && compareDocuments(a.document, document) === 'match') {
         elsewhere.set(maskEmail(a.email), (elsewhere.get(maskEmail(a.email)) ?? 0) + 1);
       }
     }
@@ -191,7 +196,7 @@ async function mine(request: Request, deps: SubmissionDeps): Promise<Response> {
       ? []
       : s.authors
           .filter((a) => {
-            const account = accounts.find((x) => x.email === a.email);
+            const account = accounts.find((x) => holds(x, a.email));
             return Boolean(account) && hasDocument(a.document) && hasDocument(account!.document) && compareDocuments(a.document, account!.document) !== 'match';
           })
           .map(({ position, fullName }) => ({ position, fullName }));
@@ -227,16 +232,16 @@ async function mine(request: Request, deps: SubmissionDeps): Promise<Response> {
  * queued, and the bell is rung only with a new e-mail. Never fails the request.
  */
 async function tellSendersOfWaiting(hidden: Submission[], ctx: Context, deps: SubmissionDeps): Promise<void> {
-  const { user, document, event } = ctx;
+  const { user, document, event, emails } = ctx;
   // An account that has not said who the person is has nothing to disagree with yet.
   if (!hasDocument(document)) return;
   try {
     for (const submission of hidden) {
-      const line = submission.authors.find((a) => standingOn(a, user.email, document) === 'waiting');
+      const line = submission.authors.find((a) => standingOn(a, emails, document) === 'waiting');
       if (!line || submission.userId === user.id) continue;
       const sender = (await deps.store.findAccountsByEmail(submission.authors.map((a) => a.email))).find((a) => a.id === submission.userId);
       if (!sender) continue;
-      const senderLine = submission.authors.find((a) => a.email === sender.email);
+      const senderLine = submission.authors.find((a) => holds(sender, a.email));
       const mail: OutboxMail = {
         to: sender.email,
         // The document only as a hash: the key is stored, and says who to nobody.
@@ -292,7 +297,7 @@ async function one(request: Request, deps: SubmissionDeps): Promise<Response> {
     submission: {
       ...seen,
       authorDocuments: submission.authors.map((a) => {
-        const account = accounts.find((x) => x.email === a.email);
+        const account = accounts.find((x) => holds(x, a.email));
         if (account && hasDocument(account.document)) return { position: a.position, state: 'account' as const };
         if (hasDocument(a.document)) return { position: a.position, state: 'typed' as const, hint: maskDocument(a.document) };
         return { position: a.position, state: 'missing' as const };
@@ -309,7 +314,7 @@ async function file(request: Request, deps: SubmissionDeps): Promise<Response> {
   const submission = id ? await deps.store.findById(id) : null;
   // Same answer for "does not exist" and "not yours": nothing to learn by guessing ids.
   if (!submission) return json(404, { error: 'submission_not_found' });
-  const isAuthor = isAuthorOf(submission, { user: auth.user, document: await documentOf(auth.user, deps) });
+  const isAuthor = isAuthorOf(submission, await readerOf(auth.user, deps));
   // Authors and the people chosen to review it, while it stands; organisers always.
   const isReviewer = !isAuthor && !submission.deletedAt && (await deps.store.isReviewerOf(submission.id, auth.user.id));
   const allowed =
@@ -365,12 +370,12 @@ async function people(request: Request, deps: SubmissionDeps): Promise<Response>
   // Nothing else about the account is said, and it counts against the same hourly limit.
   const email = text(params.get('email'), 200).toLowerCase();
   if (email) {
-    if (!isEmail(email) || email === ctx.user.email.toLowerCase()) return json(200, { known: false });
+    if (!isEmail(email) || ctx.emails.includes(email)) return json(200, { known: false });
     if (!(await deps.hitRateLimit(sha256(`${deps.pepper}:people:${ctx.user.id}`), 3600, PEOPLE_SEARCHES_PER_HOUR))) {
       return json(429, { error: 'too_many_attempts' });
     }
     const accounts = await deps.store.findAccountsByEmail([email]);
-    return json(200, { known: accounts.some((a) => a.email === email && hasDocument(a.document)) });
+    return json(200, { known: accounts.some((a) => holds(a, email) && hasDocument(a.document)) });
   }
   const query = text(params.get('q'), 80);
   if (query.replace(/\s+/g, '').length < PEOPLE_MIN_LETTERS) return json(200, { people: [] });
@@ -378,11 +383,11 @@ async function people(request: Request, deps: SubmissionDeps): Promise<Response>
     return json(429, { error: 'too_many_attempts' });
   }
   const found = (await deps.store.searchPeople(ctx.event.id, query, PEOPLE_SUGGESTIONS + 1))
-    .filter((p) => p.email !== ctx.user.email)
+    .filter((p) => !ctx.emails.includes(p.email))
     .slice(0, PEOPLE_SUGGESTIONS);
   // Someone whose account already says who they are needs no document typed for them.
   const known = new Set(
-    (await deps.store.findAccountsByEmail(found.map((p) => p.email))).filter((a) => hasDocument(a.document)).map((a) => a.email),
+    (await deps.store.findAccountsByEmail(found.map((p) => p.email))).filter((a) => hasDocument(a.document)).flatMap((a) => a.emails),
   );
   return json(200, {
     people: found.map((p) => ({
@@ -490,7 +495,7 @@ function parse(body: Record<string, unknown>, ctx: Context, pepper: string, now:
     authors.push({ position: authors.length + 1, fullName, email, typed });
   }
   // Whoever sends or changes a paper is one of its authors; an organiser fixing someone's paper is not.
-  if (mustBeListed && !authors.some((a) => a.email === user.email)) return { error: 'sender_not_listed' };
+  if (mustBeListed && !authors.some((a) => ctx.emails.includes(a.email))) return { error: 'sender_not_listed' };
   if (authors.length === 0) return { error: 'sender_not_listed' };
   return { fields: { title, titleEn, modality, areaRef, abstract, keywords, keywordsEn }, authors };
 }
@@ -512,7 +517,7 @@ async function resolveAuthors(
   deps: SubmissionDeps,
 ): Promise<{ authors: StoredAuthor[]; identities: Identity[] } | (Refusal & { status: number })> {
   const accounts = await deps.store.findAccountsByEmail(lines.map((l) => l.email));
-  const accountOf = (email: string) => accounts.find((a) => a.email === email && hasDocument(a.document));
+  const accountOf = (email: string) => accounts.find((a) => holds(a, email) && hasDocument(a.document));
   const typed = lines.filter((l) => l.typed && !accountOf(l.email)).map((l) => l.typed!);
   const holders = typed.length > 0 ? await deps.store.findAccountsByDocument(typed) : [];
 
@@ -525,7 +530,7 @@ async function resolveAuthors(
     } else if (given) {
       const holder = holders.find(
         (h) =>
-          h.email !== line.email &&
+          !holds(h, line.email) &&
           ((given.cpf !== null && h.document.cpf === given.cpf) ||
             (passportKey(given) !== null && passportKey(h.document) === passportKey(given))),
       );
@@ -544,7 +549,9 @@ async function resolveAuthors(
     }
     authors.push({ ...line, document });
   }
-  return { authors, identities: authors.map((a) => identityOf([a.email], [a.document])) };
+  // Who each one is for the limits: the line, and every address of the account behind it.
+  const addressesOf = (email: string) => [email, ...(accounts.find((a) => holds(a, email))?.emails ?? [])];
+  return { authors, identities: authors.map((a) => identityOf(addressesOf(a.email), [a.document])) };
 }
 
 /** Page limits of the modality; a file that does not say its page count is accepted and flagged. */
@@ -705,7 +712,7 @@ async function announce(
     const { event } = ctx;
     // Who did it: the person logged in, by the name they have in the author list.
     // An organiser who is not an author is named by the role, never by their address.
-    const main = submission.authors.find((a) => a.email === ctx.user.email)?.fullName ?? 'Comissão organizadora';
+    const main = submission.authors.find((a) => ctx.emails.includes(a.email))?.fullName ?? 'Comissão organizadora';
     const known = await deps.store.findAccountsByEmail(submission.authors.map((a) => a.email));
     const stamp = kind === 'received' ? 'received' : `${kind}:${now.getTime()}`;
     const base = {
@@ -715,7 +722,7 @@ async function announce(
       mainAuthor: main,
     };
     // An author with no account gets a button that creates one and then shows Meus trabalhos (#292).
-    const withAccount = new Set(known.map((u) => u.email.toLowerCase()));
+    const withAccount = new Set(known.flatMap((u) => u.emails));
     const papers = `/${encodeURIComponent(event.slug)}/meus-trabalhos`;
     const mails: OutboxMail[] = submission.authors.map((author) => {
       const hasAccount = withAccount.has(author.email.toLowerCase());
