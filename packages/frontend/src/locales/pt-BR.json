@@ -746,7 +746,7 @@
       "dismissed": "Par retirado da lista.",
       "previewTitle": "O que vai acontecer",
       "previewKeep": "Fica a conta {{email}}.",
-      "previewGone": "A conta {{email}} deixa de existir e não entra mais no site.",
+      "previewGone": "A conta {{email}} deixa de existir, e a senha dela deixa de valer.",
       "previewRegistration": "A inscrição feita com {{email}} passa para essa conta.",
       "previewMoves": "Passa para a conta que fica: {{what}}.",
       "previewEmails": "e-mails {{emails}}",
@@ -754,7 +754,18 @@
       "sure": "Tem certeza? Não pode ser desfeito.",
       "continue": "Continuar",
       "yes": "Sim, reunir",
-      "joined": "Reunido na conta {{email}}. As duas pessoas foram avisadas por e-mail."
+      "joined": "Reunido na conta {{email}}. As duas pessoas foram avisadas por e-mail.",
+      "both": {
+        "keepEmail": "Os dois lados têm inscrição. A que está sem conta não foi paga.",
+        "manual": "Os dois lados têm inscrição, e a que está sem conta não pode ser removida daqui. Resolva na aba Inscrições."
+      },
+      "keepEmail": "Guardar o e-mail e remover a inscrição não paga",
+      "previewRemoved": "A inscrição não paga feita com {{email}} é removida como duplicada. Os lembretes e o link de pagamento dela param.",
+      "previewEmailKept": "O e-mail {{email}} é guardado na conta.",
+      "canRestore": "A inscrição removida pode ser restaurada na aba Inscrições.",
+      "sureRemove": "Tem certeza?",
+      "yesRemove": "Sim, remover",
+      "removed": "Inscrição duplicada removida. A conta {{email}} foi avisada por e-mail."
     },
     "errors": {
       "generic": "Algo deu errado. Tente de novo em instantes.",
@@ -771,6 +782,8 @@
       "share_a_paper": "Os dois e-mails constam no mesmo trabalho. Corrija o trabalho primeiro.",
       "reviews_own_paper": "Um lado avalia um trabalho do outro. Retire a avaliação primeiro.",
       "registration_taken": "Essa inscrição já tem conta.",
+      "not_a_second_registration": "A conta não tem outra inscrição nesta edição. Reúna a inscrição à conta.",
+      "registration_not_unpaid": "Essa inscrição tem pagamento ou uma decisão da organização. Resolva na aba Inscrições.",
       "owner_account": "A conta do dono do site não pode ser removida.",
       "document_in_use": "Esse documento já está em outra conta.",
       "weak_password": "Senha fraca: use pelo menos 10 caracteres e não use o e-mail da pessoa.",

@@ -745,7 +745,7 @@
       "dismissed": "已从列表中移除。",
       "previewTitle": "将会发生什么",
       "previewKeep": "保留账户 {{email}}。",
-      "previewGone": "账户 {{email}} 将不复存在，无法再登录。",
+      "previewGone": "账户 {{email}} 将不复存在，其密码随之失效。",
       "previewRegistration": "使用 {{email}} 的报名将转入该账户。",
       "previewMoves": "转入保留的账户：{{what}}。",
       "previewEmails": "邮箱 {{emails}}",
@@ -753,7 +753,18 @@
       "sure": "确定吗？无法撤销。",
       "continue": "继续",
       "yes": "是，合并",
-      "joined": "已合并到账户 {{email}}。两个邮箱均已收到通知。"
+      "joined": "已合并到账户 {{email}}。两个邮箱均已收到通知。",
+      "both": {
+        "keepEmail": "双方都有报名。无账户的那个未付款。",
+        "manual": "双方都有报名，无账户的那个无法在此移除。请在“报名”标签页处理。"
+      },
+      "keepEmail": "保留邮箱并移除未付款的报名",
+      "previewRemoved": "使用 {{email}} 的未付款报名将作为重复项移除。其提醒和付款链接将停止。",
+      "previewEmailKept": "邮箱 {{email}} 将保留在账户中。",
+      "canRestore": "被移除的报名可在“报名”标签页恢复。",
+      "sureRemove": "确定吗？",
+      "yesRemove": "是，移除",
+      "removed": "重复的报名已移除。已通过邮件通知账户 {{email}}。"
     },
     "errors": {
       "generic": "出了点问题。请稍后重试。",
@@ -770,6 +781,8 @@
       "share_a_paper": "两个邮箱出现在同一篇论文中。请先更正论文。",
       "reviews_own_paper": "一方正在评审另一方的论文。请先取消评审。",
       "registration_taken": "该报名已有账户。",
+      "not_a_second_registration": "该账户在本届没有其他报名。请将报名并入账户。",
+      "registration_not_unpaid": "该报名已有付款或组织方的决定。请在“报名”标签页处理。",
       "owner_account": "网站所有者的账户不能移除。",
       "document_in_use": "该证件已用于其他账户。",
       "weak_password": "密码太弱：请至少使用 10 个字符，且不要使用本人的电子邮箱。",

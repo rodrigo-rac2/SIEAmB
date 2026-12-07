@@ -21,6 +21,8 @@ export interface AuthGateway {
   startSignup(email: string, fullName: string): Promise<SignupStart>;
   /** Null when the address has no account. */
   startRecovery(email: string): Promise<{ tokenHash: string } | null>;
+  /** Checks a password against the login of this address; the session, or null when they do not match or the e-mail is not confirmed. */
+  signIn(email: string, password: string): Promise<{ accessToken: string; refreshToken: string } | null>;
   /** Null for a missing, expired or forged token. */
   userFromToken(accessToken: string): Promise<AuthUser | null>;
   setPassword(userId: string, password: string): Promise<void>;
@@ -125,6 +127,15 @@ export class SupabaseAuthGateway implements AuthGateway {
       throw new Error(`auth_recovery_failed: ${response.status} ${answer.error_code ?? ''}`.trim());
     }
     return { tokenHash: answer.hashed_token };
+  }
+
+  async signIn(email: string, password: string): Promise<{ accessToken: string; refreshToken: string } | null> {
+    const response = await this.call('token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
+    // 400 is what the service answers for a wrong password, an unknown address and an unconfirmed one.
+    if (response.status === 400 || response.status === 401) return null;
+    const answer = (await response.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string };
+    if (!response.ok || !answer.access_token || !answer.refresh_token) throw new Error(`auth_sign_in_failed: ${response.status}`);
+    return { accessToken: answer.access_token, refreshToken: answer.refresh_token };
   }
 
   async userFromToken(accessToken: string): Promise<AuthUser | null> {

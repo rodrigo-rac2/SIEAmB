@@ -26,6 +26,7 @@ import {
   fetchDuplicates,
   dismissDuplicate,
   consolidateDuplicate,
+  keepDuplicateEmail,
   type DuplicatePair,
   type DuplicateSide,
   removeAccountEmail,
@@ -1623,7 +1624,7 @@ function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: 
   }, [token, slug, onCount]);
   const { data, error, setError, reload } = useLoad<{ pairs: DuplicatePair[] }>(load, message);
   // What is about to be joined, and how far the two confirmations went.
-  const [plan, setPlan] = useState<{ pair: string; keep: DuplicateSide; gone: DuplicateSide; sure: boolean } | null>(null);
+  const [plan, setPlan] = useState<{ pair: string; keep: DuplicateSide; gone: DuplicateSide; sure: boolean; keepEmail?: boolean } | null>(null);
   const [busyPair, setBusyPair] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const busy = busyPair !== null;
@@ -1659,6 +1660,7 @@ function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: 
         const account = sides.find((s) => s.kind === 'user')!;
         const registration = sides.find((s) => s.kind === 'registration');
         const planned = plan?.pair === id ? plan : null;
+        const action = pair.action ?? 'join';
         return (
           <div className="account__card" key={id} data-testid="duplicate-pair">
             <p className="panel__meta" data-testid="duplicate-reasons">
@@ -1670,11 +1672,17 @@ function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: 
               ))}
             </div>
             {!pair.canAct && <p className="panel__meta">{t('panel.duplicates.ownerOnly')}</p>}
+            {pair.canAct && action !== 'join' && <p className="panel__meta" data-testid="duplicate-both">{t(`panel.duplicates.both.${action}`)}</p>}
             {!planned && (
               <span className="panel__row-actions">
-                {pair.canAct && registration && (
-                  <button className="account__button" type="button" disabled={busy} onClick={() => setPlan({ pair: id, keep: account, gone: registration, sure: false })}>
-                    {t('panel.duplicates.joinRegistration')}
+                {pair.canAct && registration && action !== 'manual' && (
+                  <button
+                    className="account__button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPlan({ pair: id, keep: account, gone: registration, sure: false, keepEmail: action === 'keepEmail' })}
+                  >
+                    {t(action === 'keepEmail' ? 'panel.duplicates.keepEmail' : 'panel.duplicates.joinRegistration')}
                   </button>
                 )}
                 {pair.canAct &&
@@ -1704,12 +1712,14 @@ function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: 
                 <ul>
                   <li>{t('panel.duplicates.previewKeep', { email: planned.keep.email })}</li>
                   <li>
-                    {planned.gone.kind === 'registration'
-                      ? t('panel.duplicates.previewRegistration', { email: planned.gone.email })
-                      : t('panel.duplicates.previewGone', { email: planned.gone.email })}
+                    {planned.keepEmail
+                      ? t('panel.duplicates.previewRemoved', { email: planned.gone.email })
+                      : planned.gone.kind === 'registration'
+                        ? t('panel.duplicates.previewRegistration', { email: planned.gone.email })
+                        : t('panel.duplicates.previewGone', { email: planned.gone.email })}
                   </li>
                   <li>
-                    {t('panel.duplicates.previewMoves', {
+                    {planned.keepEmail ? t('panel.duplicates.previewEmailKept', { email: planned.gone.email }) : t('panel.duplicates.previewMoves', {
                       what: [
                         planned.gone.registration ? t('panel.duplicates.registration', { state: t(`panel.states.${planned.gone.registration}`) }) : null,
                         planned.gone.papers.length > 0 ? t('panel.duplicates.papers', { numbers: planned.gone.papers.join(', ') }) : null,
@@ -1721,7 +1731,7 @@ function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: 
                     })}
                   </li>
                 </ul>
-                <p>{planned.sure ? t('panel.duplicates.sure') : t('panel.duplicates.noUndo')}</p>
+                <p>{planned.keepEmail ? (planned.sure ? t('panel.duplicates.sureRemove') : t('panel.duplicates.canRestore')) : planned.sure ? t('panel.duplicates.sure') : t('panel.duplicates.noUndo')}</p>
                 <span className="panel__row-actions">
                   {!planned.sure ? (
                     <button className="account__button" type="button" disabled={busy} onClick={() => setPlan({ ...planned, sure: true })}>
@@ -1732,9 +1742,15 @@ function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: 
                       className="account__button"
                       type="button"
                       disabled={busy}
-                      onClick={() => void run(id, () => consolidateDuplicate(token, slug, planned.keep.key, planned.gone.key), t('panel.duplicates.joined', { email: planned.keep.email }))}
+                      onClick={() =>
+                        void run(
+                          id,
+                          () => (planned.keepEmail ? keepDuplicateEmail : consolidateDuplicate)(token, slug, planned.keep.key, planned.gone.key),
+                          t(planned.keepEmail ? 'panel.duplicates.removed' : 'panel.duplicates.joined', { email: planned.keep.email }),
+                        )
+                      }
                     >
-                      {busyPair === id ? t('common.processing') : t('panel.duplicates.yes')}
+                      {busyPair === id ? t('common.processing') : t(planned.keepEmail ? 'panel.duplicates.yesRemove' : 'panel.duplicates.yes')}
                     </button>
                   )}
                   <button className="account__button account__button--quiet" type="button" disabled={busy} onClick={() => setPlan(null)}>

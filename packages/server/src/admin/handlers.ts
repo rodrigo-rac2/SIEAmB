@@ -947,7 +947,13 @@ async function duplicates(request: Request, deps: AdminDeps): Promise<Response> 
   return json(200, {
     pairs: findPairs(candidates, dismissed).map((pair) => {
       const [{ mayAct: a, ...first }, { mayAct: b, ...second }] = [sides.get(pair.first)!, sides.get(pair.second)!];
-      return { reasons: pair.reasons, first, second, canAct: a && b };
+      // What fits the pair (#413): a registration is joined to an account that has none; when the
+      // account has one already, the other is a second registration of the person, removed only
+      // if nothing was paid for it. Anything else is decided by hand.
+      const loose = [first, second].find((s) => s.kind === 'registration');
+      const account = [first, second].find((s) => s.kind === 'user');
+      const action = !loose || !account?.registration ? 'join' : loose.registration === 'UNPAID' ? 'keepEmail' : 'manual';
+      return { reasons: pair.reasons, first, second, canAct: a && b, action };
     }),
   });
 }
@@ -1044,13 +1050,74 @@ async function duplicateConsolidate(request: Request, deps: AdminDeps): Promise<
   const text2 = `A organização do ${ctx.event.name} reuniu as contas de ${keep.account.email} e ${gone.account.email} em uma só. Trabalhos, inscrição, pagamentos e papéis estão agora na conta de ${keep.account.email}.`;
   await sendThroughOutbox(
     [...new Set([keep.account.email.toLowerCase(), gone.account.email.toLowerCase()])].map((to) =>
-      notice(to, keep.account.fullName, `consolidate-account:${gone.account.id}:${to}`, [text2, `Para entrar no site, use ${keep.account.email}. O outro endereço não entra mais.`]),
+      notice(to, keep.account.fullName, `consolidate-account:${gone.account.id}:${to}`, [text2, `Para entrar no site, use a senha da conta de ${keep.account.email}. A senha da outra conta deixa de valer.`]),
     ),
     deps,
     deps.now(),
   );
   await notifyUsers([{ userId: keep.account.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
   return json(200, { ok: true, moved: result.moved });
+}
+
+export const DUPLICATE_REASON = 'Duplicada: a pessoa tem outra inscrição nesta edição, na conta';
+
+/**
+ * A second registration of someone whose account already has one (#413): nothing was paid for
+ * it, so it is removed as a duplicate (soft delete, ADR-006: it can be restored) and its
+ * address is kept in the account's list (ADR-011), so nothing the person gave is lost.
+ */
+async function duplicateKeepEmail(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const ctx = await context(request, deps, body.eventSlug, 'ADMIN');
+  if ('response' in ctx) return ctx.response;
+  const [keepKey, goneKey] = [text(body.keep, 60), text(body.gone, 60)];
+  if (!KEY.test(keepKey) || !KEY.test(goneKey) || !keepKey.startsWith('user:') || !goneKey.startsWith('registration:')) return json(400, { error: 'invalid_pair' });
+  const keep = await accountOfKey(deps, ctx, keepKey);
+  if ('response' in keep) return keep.response;
+  const account = keep.account;
+  const registrations = await deps.store.listRegistrations(ctx.event.id);
+  const registration = registrations.find((r) => r.id === goneKey.slice('registration:'.length) && !r.deletedAt);
+  if (!registration) return json(404, { error: 'registration_not_found' });
+  if (registration.userId) return json(409, { error: 'registration_taken' });
+  // Without a registration of its own the account takes this one: that is the join, not this.
+  if (!registrations.some((r) => r.userId === account.id && !r.deletedAt)) return json(409, { error: 'not_a_second_registration' });
+  // Money received, on its way, or a decision of the organisers on it: not removed from here.
+  if (registration.manualStatus || paymentState(registration) !== 'UNPAID') return json(409, { error: 'registration_not_unpaid' });
+  const email = registration.email.toLowerCase();
+  const own = [account.email.toLowerCase(), ...account.otherEmails];
+  if (!own.includes(email)) {
+    const holder = await deps.store.findUserByEmail(email);
+    if (holder && holder.id !== account.id) return json(409, { error: 'email_in_use' });
+    // A paper that lists both addresses would have the person twice.
+    for (const address of own) {
+      if (await deps.store.shareAPaper(address, email)) return json(409, { error: 'email_in_paper' });
+    }
+  }
+  const now = deps.now();
+  await deps.store.patchRegistration(registration.id, { deletedAt: now.toISOString(), deletedBy: ctx.user.id, deletedReason: DUPLICATE_REASON });
+  let emailKept = own.includes(email);
+  if (!emailKept) {
+    try {
+      await deps.store.addEmail(account.id, email, ctx.user.id, now);
+      emailKept = true;
+    } catch (error) {
+      // Someone took the address in between: the registration is removed, the address is not kept.
+      if (!(error instanceof AccountConflictError)) throw error;
+    }
+  }
+  await audit(deps, ctx, 'registration.duplicate_remove', 'pre_registration', registration.id, { userId: account.id, email: account.email, registrationEmail: email, emailKept, reason: DUPLICATE_REASON });
+  await sendThroughOutbox(
+    [...new Set([account.email.toLowerCase(), email])].map((to) =>
+      accountNotice(to, account.fullName, ctx.event.name, `duplicate-registration:${registration.id}:${to}`, 'Uma inscrição duplicada foi removida', [
+        `Você tinha duas inscrições no ${ctx.event.name}. A organização removeu a que foi feita com o e-mail ${email}, que não estava paga. A inscrição da sua conta continua valendo.`,
+        emailKept ? `O endereço ${email} foi guardado na sua conta. Você continua entrando no site com ${account.email}.` : `Você continua entrando no site com ${account.email}.`,
+      ], loginUrl(deps, ctx)),
+    ),
+    deps,
+    now,
+  );
+  await notifyUsers([{ userId: account.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
+  return json(200, { ok: true, emailKept });
 }
 
 async function memberChange(request: Request, deps: AdminDeps, add: boolean): Promise<Response> {
@@ -1278,6 +1345,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   duplicates: { GET: duplicates },
   'duplicate-dismiss': { POST: duplicateDismiss },
   'duplicate-consolidate': { POST: duplicateConsolidate },
+  'duplicate-keep-email': { POST: duplicateKeepEmail },
   'account-password-set': { POST: accountPasswordSet },
   'member-add': { POST: (request, deps) => memberChange(request, deps, true) },
   'member-remove': { POST: (request, deps) => memberChange(request, deps, false) },

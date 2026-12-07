@@ -11,7 +11,7 @@ The same loss stood in the way of joining two accounts of one person (#370) and 
 ## Decisions
 
 1. **A table of addresses per person.** `user_emails`: the account, the address in lower case, whether it is the primary one, when it was confirmed, where it came from (`SIGNUP`, `CONSOLIDATED`, `ADDED_BY_ADMIN`) and who added it. Server only, row-level security on with no policy.
-2. **Exactly one primary address: the login.** It is the same as `users.email`, kept in step by a trigger on `users` (a new account gets its line; a change of address moves it). Login, password recovery and every e-mail the site sends still use the primary only: Supabase Auth has one address per login.
+2. **Exactly one primary address: the login.** It is the same as `users.email`, kept in step by a trigger on `users` (a new account gets its line; a change of address moves it). The login service has one address per login, so the password is the account's and every e-mail the site sends on its own goes to the primary. **Any address that counts logs in and recovers the password** (#416, Rodrigo, 2026-12-06): the screen asks the login service first, and for an address that is not a login the server checks the password against the account that holds it (`account/login`) and answers with the session, or with the same refusal an unknown address gets. A recovery link asked with a second address is made for the account and sent to the address typed.
 3. **An address counts when it is the primary or was confirmed.** An unconfirmed second address is kept for the record and claims nothing: no paper, no registration, no role. Otherwise a mistyped address that is really someone else's would hand that person's places to the wrong account.
 4. **No two people share an address that counts**, by a unique index over those lines only. This departs from "unique across the table" in #377 on purpose: an unconfirmed line does not keep the real holder of that address from creating an account with it.
 5. **Everything that finds a person by e-mail looks in the list:**
@@ -28,7 +28,7 @@ The same loss stood in the way of joining two accounts of one person (#370) and 
 
 - A person never has to choose which address to give, and nothing typed for them is thrown away to make the data agree.
 - Two reads instead of one where an account is found by address (the list, then the account). The lists are small.
-- A second address cannot be used to log in or to recover a password. Someone who tries is told nothing different from any unknown address. If this turns out to confuse people, the "you already have an account" e-mail can name the login address masked.
+- A second address logs in with the account's password. Nothing says which address is the login before the right password is given; after it, the session is the account's and shows its primary address.
 - The notice in the panel only goes away for a pair once the address is kept, the paper is corrected or the accounts are joined: it stays the place where an administrator sees that someone is listed in two ways.
 - `users.email` stays for now. Code that only needs the login address keeps reading it.
 

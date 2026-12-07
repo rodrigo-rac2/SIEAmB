@@ -2214,8 +2214,80 @@ describe('possible duplicates (ADR-012, #370)', () => {
     expect(line).toMatchObject({ action: 'account.consolidate', entityId: 'u-b', meta: { gone: { id: 'u-a', email: 'ana.ries@gmail.com', document: '***.982.247-**' }, moved: { registrations: 1 } } });
     expect(JSON.stringify(line)).not.toContain(CPF);
     expect(sent.map((m) => m.to).sort()).toEqual(['ana.reis@gmail.com', 'ana.ries@gmail.com']);
-    expect(sent[0]!.text).toContain('Para entrar no site, use ana.reis@gmail.com.');
+    expect(sent[0]!.text).toContain('Para entrar no site, use a senha da conta de ana.reis@gmail.com. A senha da outra conta deixa de valer.');
     expect(await list(deps, tokens.admin)).toEqual([]);
+  });
+
+  describe('a second registration of someone whose account has one (#413)', () => {
+    /** Ana registered twice: the one in her account is paid, the older one under another address is not. */
+    const twice = (loose: Record<string, unknown> = {}) => {
+      const ctx = setup();
+      ctx.store.users.push({ id: 'u-ana', email: 'ana.reis@gmail.com', fullName: 'Ana Reis', cpf: CPF });
+      const own = ctx.store.seed({ fullName: 'Ana Reis', email: 'ana.reis@gmail.com', cpf: CPF, userId: 'u-ana', ...paid });
+      const other = ctx.store.seed({ fullName: 'Ana Reis', email: 'ana@estudante.ufrn.br', cpf: CPF, ...loose });
+      const remove = (token: string, gone = `registration:${other.id}`, keep = 'user:u-ana') => post(ctx.deps, 'duplicate-keep-email', token, { keep, gone });
+      return { ...ctx, own, other, remove };
+    };
+    const actionOf = async (deps: AdminDeps, token: string) => ((await list(deps, token)) as unknown as { action: string }[]).map((p) => p.action);
+
+    it('the list says which action fits: join, remove the unpaid one, or by hand', async () => {
+      const unpaid = twice();
+      expect(await actionOf(unpaid.deps, unpaid.tokens.admin)).toEqual(['keepEmail']);
+      for (const loose of [paid, { payments: [{ status: 'PENDING' as const, amountCents: 1, paidAt: null }] }, { manualStatus: 'EXEMPT' as const }, { manualStatus: 'CANCELLED' as const }]) {
+        const { deps, tokens } = twice(loose);
+        expect(await actionOf(deps, tokens.admin)).toEqual(['manual']);
+      }
+      // The account has no registration of its own: the plain join.
+      const { deps, tokens } = start();
+      expect(await actionOf(deps, tokens.admin)).toEqual(['join']);
+    });
+
+    it('removes the unpaid one as a duplicate, keeps its address, tells the person and writes it down', async () => {
+      const { deps, tokens, store, sent, own, other, remove } = twice();
+      const response = await remove(tokens.admin);
+      expect(await body(response)).toEqual({ ok: true, emailKept: true });
+      expect(other).toMatchObject({ deletedAt: NOW.toISOString(), deletedBy: ADMIN.id, deletedReason: 'Duplicada: a pessoa tem outra inscrição nesta edição, na conta', userId: null });
+      expect(own).toMatchObject({ deletedAt: null, userId: 'u-ana' });
+      expect(store.users.find((u) => u.id === 'u-ana')!.otherEmails).toEqual(['ana@estudante.ufrn.br']);
+      expect(store.audits.at(-1)).toMatchObject({ action: 'registration.duplicate_remove', entityId: other.id, meta: { userId: 'u-ana', registrationEmail: 'ana@estudante.ufrn.br', emailKept: true } });
+      expect(sent.map((m) => m.to).sort()).toEqual(['ana.reis@gmail.com', 'ana@estudante.ufrn.br']);
+      expect(sent[0]!.text).toContain('A inscrição da sua conta continua valendo.');
+      expect(await list(deps, tokens.admin)).toEqual([]);
+      // Asked again: it is no longer there.
+      expect(await body(await remove(tokens.admin))).toEqual({ error: 'registration_not_found' });
+    });
+
+    it('refuses a paid, processing or decided one, a plain join, a taken address, and whoever may not, and removes nothing', async () => {
+      for (const loose of [paid, { payments: [{ status: 'PENDING' as const, amountCents: 1, paidAt: null }] }, { manualStatus: 'CONFIRMED' as const }]) {
+        const { tokens, other, remove, sent } = twice(loose);
+        const response = await remove(tokens.admin);
+        expect(response.status).toBe(409);
+        expect(await body(response)).toEqual({ error: 'registration_not_unpaid' });
+        expect(other.deletedAt).toBeNull();
+        expect(sent).toEqual([]);
+      }
+      const plain = start();
+      expect(await body(await post(plain.deps, 'duplicate-keep-email', plain.tokens.admin, { keep: 'user:u-ana', gone: `registration:${plain.registration.id}` }))).toEqual({ error: 'not_a_second_registration' });
+      expect(plain.registration.deletedAt).toBeNull();
+
+      const { tokens, store, other, remove } = twice();
+      expect((await remove(tokens.organiser)).status).toBe(403);
+      expect(await body(await remove(tokens.admin, 'user:u-ana'))).toEqual({ error: 'invalid_pair' });
+      expect(await body(await remove(tokens.admin, `registration:${other.id}`, `user:${PLATFORM.id}`))).toEqual({ error: 'owner_only' });
+      // The address is someone else's login: nothing is removed.
+      store.users.push({ id: 'u-outra', email: 'ana@estudante.ufrn.br', fullName: 'Outra Ana' });
+      expect(await body(await remove(tokens.admin))).toEqual({ error: 'email_in_use' });
+      expect(other.deletedAt).toBeNull();
+      expect(store.users.find((u) => u.id === 'u-ana')!.otherEmails ?? []).toEqual([]);
+    });
+
+    it('a registration under an address the account already has is removed with nothing to keep', async () => {
+      const { tokens, store, other, remove } = twice();
+      store.users.find((u) => u.id === 'u-ana')!.otherEmails = ['ana@estudante.ufrn.br'];
+      expect(await body(await remove(tokens.admin))).toEqual({ ok: true, emailKept: true });
+      expect(other.deletedAt).not.toBeNull();
+      expect(store.users.find((u) => u.id === 'u-ana')!.otherEmails).toEqual(['ana@estudante.ufrn.br']);
+    });
   });
 
   it('refuses what cannot be joined, and changes nothing', async () => {
