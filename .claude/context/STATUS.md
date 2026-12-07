@@ -1,12 +1,14 @@
 # SIEAmB — Current Status
 
 > Last updated: 2026-12-06. Update this file whenever something meaningful changes.
-> Decisions: `docs/adr/` (001 to 010). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
+> Decisions: `docs/adr/` (001 to 012). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
 > The long narrative this file had until 2026-11-17 is kept, word for word, at the end of HISTORY.md.
 
 ## In short
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
+
+**Second release of 2026-12-06** (pull request #405): a person has a list of e-mails (#377, ADR-011) and the panel has a "Possíveis duplicados" tab where an Administrador or the owner joins an account with a registration, or two accounts, with no undo (#370, ADR-012). Backup `before-user-emails-duplicates-2026-12-06` taken and restored by the workflow; migrations `20261206010000_user_emails` and `20261206020000_consolidate_accounts` rehearsed and applied on `sieamb-prod` before the merge. Checked after: `/version.json` at the merge commit, public pages and panel routes answer, the new action refuses a visitor, counts unchanged (23 accounts, 37 registrations, 31 payments, 6 papers), one primary address line per account, background job on time. **Not yet done on production:** the data itself. The co-author listed under a second address is fixed with "Guardar na conta" on the papers tab notice, by an Administrador; the pair of #371 is joined in "Possíveis duplicados" once Rodrigo says who it is. Nothing was written to production data by the release.
 
 **Release of 2026-12-06** (pull request #400): the people list of the panel marks accounts whose e-mail was never confirmed and lets an Administrador or the owner send the confirmation link again (#398). The same day the links sent by e-mail went from lasting 1 hour to 24 hours.
 
@@ -14,7 +16,7 @@ The II SIEAmB site is live at https://sieamb.org with the public pages, registra
 
 **Before that release:** testing on a real phone, Rodrigo found that an account could send a paper with nothing but an e-mail. He decided that a person is identified by a document (CPF or passport with its country) at sign-up and on every author line of a paper (ADR-010, issue #342, five parts: #343 to #347). That work went out with the release. The edital says nothing about a document for co-authors: the committee should be told.
 
-**Decided on 2026-11-27, not built:** the review will be blind for the reviewer (#372 to #376, ADR-011 to be written with the first change).
+**Decided on 2026-11-27, not built:** the review will be blind for the reviewer (#372 to #376, to be recorded in the next free ADR, 013, with the first change).
 
 ## What is where
 
@@ -31,10 +33,12 @@ This table is the one place where the state of each part is kept; the README car
 | Reviewers: chosen per paper, "Trabalhos para avaliar" | Live since 2026-11-19 | Live |
 | Organisers' panel: registrations, papers, people and roles, announcements, requests | Live since 2026-11-19 | Live |
 | Notices in the site (bell) | Live since 2026-11-19 | Live |
+| A person's list of e-mails; "Guardar na conta" on the panel's notice | Live since 2026-12-06 | Live |
+| Panel: "Possíveis duplicados", joining entries of one person | Live since 2026-12-06 | Live |
 | Background job on time, every 10 minutes | Yes since 2026-11-19: the database starts it | Yes: the database starts it |
 | Review form, results, blind copy for reviewers, certificates, anais | Not built | Not built |
 
-A part is switched on per deployment by the two variables `VITE_ACCOUNTS_ENABLED` and `ACCOUNTS_ENABLED`; both are set on Vercel Production since 2026-11-19, and the migrations up to `20261119020000` have run on `sieamb-prod`.
+A part is switched on per deployment by the two variables `VITE_ACCOUNTS_ENABLED` and `ACCOUNTS_ENABLED`; both are set on Vercel Production since 2026-11-19, and the migrations up to `20261206020000` have run on `sieamb-prod`.
 
 ## Live in production
 
@@ -46,7 +50,7 @@ A part is switched on per deployment by the two variables `VITE_ACCOUNTS_ENABLED
 
 ## The submission system (live on production and dev)
 
-Decisions in ADR-007 (accounts), ADR-008 (the rest) and ADR-010 (who a person is).
+Decisions in ADR-007 (accounts), ADR-008 (the rest), ADR-010 (who a person is), ADR-011 (a person's e-mails) and ADR-012 (joining duplicates).
 
 - **Who a person is** (ADR-010): a CPF, a passport with its country, or both, read the same way in the browser, on the server and in the database. One account per document. Every author of a paper has one; the limits are counted per person; a co-author's place waits for the same e-mail and the same document.
 - **Accounts**: create with name, e-mail and document, choose the password after the link in the e-mail (where the document is confirmed or corrected), log in, forgotten password, Minha área with the papers first, the registration, the pay link and the profile. A registration with the same confirmed e-mail joins the account; one under another e-mail with the same CPF or passport is offered and joined by a link sent to that e-mail. Signing up on the way to a page continues to it. Password fields have a show and hide button.
