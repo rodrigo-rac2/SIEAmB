@@ -9,6 +9,7 @@ import {
   readDocument,
   type PersonDocument,
 } from '../core/document';
+import { normaliseName } from '../core/names';
 import { deliverOutboxJob, type OutboxStore } from '../core/outbox';
 import { emailLocale } from '../payments/emailTemplates';
 import { json, readJsonObject, type Log } from '../payments/http';
@@ -291,7 +292,7 @@ export async function authenticate(
 
 export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'CANCELLED';
 
-export function registrationState(registration: OwnRegistration): RegistrationState {
+export function registrationState(registration: Pick<OwnRegistration, 'manualStatus' | 'payments'>): RegistrationState {
   // What an administrator decided wins over the payment (#219).
   if (registration.manualStatus === 'CANCELLED') return 'CANCELLED';
   if (registration.manualStatus === 'CONFIRMED' || registration.manualStatus === 'EXEMPT') return 'PAID';
@@ -415,11 +416,15 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
     (m) => !m.userId && !addresses.includes(m.email) && !taken.has(m.eventSlug),
   );
 
+  const { roles = [], ...panels } = await deps.store.listPanels(user.id);
   return {
     // Where this person may open the organisation area.
-    panels: await deps.store.listPanels(user.id),
+    panels,
     user: {
       email: profile.email,
+      // The other addresses that are the person's (ADR-011), and what they are in each edition (#369).
+      otherEmails: addresses.filter((a) => a !== own),
+      roles,
       fullName: profile.fullName,
       cpf: profile.cpf,
       passport: profile.passport,
@@ -445,6 +450,16 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
         category: r.category,
         modality: r.modality,
         createdAt: r.createdAt,
+        // What was typed in the form, and where it is not what the account says (#369).
+        form: {
+          fullName: r.fullName,
+          email: r.email,
+          cpf: r.cpf,
+          passport: r.passport,
+          country: r.country,
+          institution: r.institution,
+        },
+        differences: differencesOf(profile, addresses, r),
         state,
         amountCents: (paid ?? open)?.amountCents ?? null,
         // The pay link is only useful, and only handed out, while something is owed.
@@ -469,6 +484,22 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
       };
     }),
   };
+}
+
+export type RegistrationDifference = 'name' | 'email' | 'document';
+
+/**
+ * Where a registration says something else than the account it belongs to. A name counts as
+ * the same whatever its case and accents; a document only differs when both sides have one.
+ */
+function differencesOf(profile: Profile, addresses: string[], r: OwnRegistration): RegistrationDifference[] {
+  const found: RegistrationDifference[] = [];
+  if (normaliseName(r.fullName) !== normaliseName(profile.fullName)) found.push('name');
+  if (!addresses.includes(r.email.toLowerCase())) found.push('email');
+  const cpf = Boolean(profile.cpf && r.cpf && profile.cpf !== r.cpf);
+  const passport = Boolean(profile.passport && r.passport && profile.passport.toUpperCase() !== r.passport.toUpperCase());
+  if (cpf || passport) found.push('document');
+  return found;
 }
 
 async function me(request: Request, deps: AccountDeps): Promise<Response> {

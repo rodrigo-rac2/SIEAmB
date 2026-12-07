@@ -1,7 +1,5 @@
-import { formatCpf, isPassportCountry, isValidCpf, isValidPassport, maskCpf } from '@sieamb/shared';
-import { DocumentFields, type DocumentValue } from '../../components/account/DocumentFields';
 import { Processing } from '../../components/shared/Processing';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { PageHeader } from '../../components/shared/PageHeader';
@@ -12,11 +10,9 @@ import {
   accountErrorText,
   fetchAccount,
   requestRegistrationLink,
-  saveProfile,
   type Account,
   type AccountRegistration,
   type AccountSuggestion,
-  type ProfileInput,
 } from '../../services/account';
 import { fetchReviewing, fetchWindow, type WindowState } from '../../services/submissions';
 import { NotFoundPage } from '../NotFoundPage';
@@ -123,110 +119,6 @@ function Suggestion({
   );
 }
 
-function ProfileForm({
-  account,
-  onSave,
-}: {
-  account: Account;
-  onSave: (input: ProfileInput) => Promise<string | null>;
-}) {
-  const { t } = useTranslation();
-  const { user } = account;
-  const [fullName, setFullName] = useState(user.fullName);
-  const [institution, setInstitution] = useState(user.institution ?? '');
-  // Each kind of document is given once (ADR-010): what the account has is shown and cannot
-  // be changed; what it lacks can be typed. An account from before starts with what was
-  // typed when it was asked for, if anything.
-  const locked = { cpf: Boolean(user.cpf), passport: Boolean(user.passport) };
-  const shown = useCallback(
-    (): DocumentValue => ({
-      cpf: user.cpf ? formatCpf(user.cpf) : maskCpf(user.pendingDocument?.cpf ?? ''),
-      passport: user.passport ?? user.pendingDocument?.passport ?? '',
-      country: user.passport ? user.country : (user.pendingDocument?.country ?? ''),
-    }),
-    [user.cpf, user.passport, user.country, user.pendingDocument],
-  );
-  const [document, setDocument] = useState<DocumentValue>(shown);
-  // What was just saved comes back as the account's, locked.
-  useEffect(() => setDocument(shown()), [shown]);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    setSaved(false);
-    const input: ProfileInput = { fullName: fullName.trim(), institution: institution.trim() };
-    // Only what the account does not have yet is sent, and checked first by the server's own rules.
-    const passport = document.passport.trim();
-    if (!locked.cpf && document.cpf.trim()) {
-      if (!isValidCpf(document.cpf)) return setError(t('account.errors.invalid_cpf'));
-      input.cpf = document.cpf;
-    }
-    if (!locked.passport && passport) {
-      if (!isValidPassport(passport)) return setError(t('account.errors.invalid_passport'));
-      if (!isPassportCountry(document.country)) return setError(t('account.errors.invalid_country'));
-      input.passport = passport;
-      input.country = document.country;
-    }
-    setBusy(true);
-    const problem = await onSave(input);
-    setBusy(false);
-    if (problem) setError(problem);
-    else setSaved(true);
-  };
-
-  return (
-    <form className="reg-form" onSubmit={(e) => void submit(e)} noValidate>
-      <div className="reg-form__field">
-        <label htmlFor="profile-email">{t('account.email')}</label>
-        <input id="profile-email" type="email" value={user.email} readOnly disabled />
-      </div>
-      <div className="reg-form__field">
-        <label htmlFor="profile-name">{t('registration.fullName')}</label>
-        <input
-          id="profile-name"
-          type="text"
-          autoComplete="name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-        />
-      </div>
-      <div className="reg-form__field">
-        <label htmlFor="profile-institution">{t('registration.institution')}</label>
-        <input
-          id="profile-institution"
-          type="text"
-          autoComplete="organization"
-          value={institution}
-          onChange={(e) => setInstitution(e.target.value)}
-        />
-      </div>
-      <DocumentFields idPrefix="profile" value={document} onChange={setDocument} locked={locked} disabled={busy} />
-      <p className="reg-form__hint">
-        {locked.cpf && locked.passport ? t('account.area.documentLockedHint') : t('account.area.documentHint')}
-      </p>
-      {error && (
-        <p className="reg-form__error reg-form__error--global" role="alert">
-          {error}
-        </p>
-      )}
-      {saved && (
-        <p className="account__notice account__notice--ok" role="status">
-          {t('account.area.saved')}
-        </p>
-      )}
-      <span className="account__actions">
-        <button className="reg-form__submit" type="submit" disabled={busy}>
-          {t('common.save')}
-        </button>
-        <Processing when={busy} />
-      </span>
-    </form>
-  );
-}
-
 /** `/:event/minha-area`: what the logged-in person has with the event. */
 export function MyAreaPage() {
   const { t } = useTranslation();
@@ -286,15 +178,6 @@ export function MyAreaPage() {
     return <Navigate to={`${paths.login}?next=${encodeURIComponent(location.pathname)}`} replace />;
   }
 
-  const save = async (input: ProfileInput): Promise<string | null> => {
-    try {
-      setAccount(await saveProfile(accessToken, input));
-      return null;
-    } catch (err) {
-      return message(err);
-    }
-  };
-
   const ask = async (suggestion: AccountSuggestion, noAccess: boolean) => {
     setError(null);
     try {
@@ -342,7 +225,7 @@ export function MyAreaPage() {
                 <div className="account__notice" role="status" data-testid="document-missing">
                   <h2>{t('account.document.missingTitle')}</h2>
                   <p>
-                    {t('account.document.missingBody')} <a href="#meus-dados">{t('account.area.profileTitle')}</a>
+                    {t('account.document.missingBody')} <Link to={paths.data}>{t('account.data.title')}</Link>
                   </p>
                 </div>
               )}
@@ -386,10 +269,16 @@ export function MyAreaPage() {
                 </>
               )}
 
-              <h2 className="account__section" id="meus-dados">
-                {t('account.area.profileTitle')}
-              </h2>
-              <ProfileForm account={account} onSave={save} />
+              {/* The person's data has a page of its own (#369); here is only the way there. */}
+              <h2 className="account__section">{t('account.data.title')}</h2>
+              <div className="account__card" data-testid="area-data">
+                <p>{t('account.data.areaBody')}</p>
+                <div className="account__actions">
+                  <Link className="account__button account__button--quiet" to={paths.data}>
+                    {t('account.data.title')}
+                  </Link>
+                </div>
+              </div>
 
               {/* Not registered yet: a reminder at the end of the page, not the first thing on it (#246). */}
               {here.length === 0 && !waiting && (

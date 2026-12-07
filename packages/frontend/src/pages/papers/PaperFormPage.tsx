@@ -251,7 +251,7 @@ export function PaperFormPage() {
           {documentMissing && (
             <div className="account__notice" role="status" data-testid="document-missing">
               <p>{t('papers.errors.document_required')}</p>
-              <Link className="account__button" to={`/${event.slug}/minha-area#meus-dados`}>
+              <Link className="account__button" to={`/${event.slug}/meus-dados`}>
                 {t('papers.documentMissingCta')}
               </Link>
             </div>

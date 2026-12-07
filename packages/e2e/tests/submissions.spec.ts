@@ -321,7 +321,7 @@ test.describe('submissions @submissions', () => {
     const reviewerContext = await browser.newContext();
     const reviewerPage = await reviewerContext.newPage();
     await logIn(reviewerPage, reviewerEmail);
-    await expect(reviewerPage.getByLabel('Nome completo')).toBeVisible();
+    await expect(reviewerPage.getByTestId('area-data')).toBeVisible();
     await expect(reviewerPage.getByTestId('reviewing-link')).toHaveCount(0);
     await reviewerPage.goto(`/${EVENT}/avaliacoes`);
     await expect(reviewerPage.getByTestId('nothing-to-review')).toBeVisible();

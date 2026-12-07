@@ -34,6 +34,13 @@ export interface OwnRegistration {
   category: string;
   modality: string;
   createdAt: string;
+  /** What was typed in the registration form, to show next to the account's own data (#369). */
+  fullName: string;
+  email: string;
+  cpf: string | null;
+  passport: string | null;
+  country: string;
+  institution: string | null;
   payToken: string;
   /** Set by an administrator, whatever the payment says (#219); null when the payment decides. */
   manualStatus: 'CONFIRMED' | 'EXEMPT' | 'CANCELLED' | null;
@@ -151,7 +158,13 @@ export interface AccountStore {
    */
   applyRoleInvites(userId: string, email: string): Promise<void>;
   /** The editions whose organisation area this account may open, and those where it is a reviewer. */
-  listPanels(userId: string): Promise<{ platformAdmin: boolean; slugs: string[]; reviewing: string[] }>;
+  listPanels(userId: string): Promise<{
+    platformAdmin: boolean;
+    slugs: string[];
+    reviewing: string[];
+    /** Every role the account holds, by edition (#369). */
+    roles?: { eventSlug: string; role: string }[];
+  }>;
 
   /** The latest notices of an account, newest first (#221). */
   listNotifications(userId: string, limit: number): Promise<AccountNotification[]>;

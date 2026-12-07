@@ -232,7 +232,7 @@ describe('who sees the panel', () => {
     ] as const) {
       stubApi({ me: me({ platformAdmin: panels.platformAdmin, slugs: [...panels.slugs] }) });
       const view = mount('/2027/minha-area', <MyAreaPage />);
-      await screen.findByLabelText('Nome completo');
+      await screen.findByTestId('area-data');
       expect(Boolean(screen.queryByTestId('panel-link'))).toBe(shown);
       view.unmount();
     }
@@ -252,7 +252,7 @@ describe('who sees the panel', () => {
     for (const reviewing of [{ body: { submissions: [] } }, { status: 500, body: { error: 'server_error' } }]) {
       stubApi({ me, reviewing });
       const none = mount('/2027/minha-area', <MyAreaPage />);
-      await screen.findByLabelText('Nome completo');
+      await screen.findByTestId('area-data');
       expect(screen.queryByTestId('reviewing-link')).not.toBeInTheDocument();
       // A failure here is not the person's problem: the rest of the page is there, with no error.
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { normaliseName } from '../core/names';
 /**
  * Possible duplicates (ADR-012, #370): the same person twice in the system, as two accounts
  * or as an account and a registration that was never joined to it. Only a suggestion for an
@@ -23,15 +24,7 @@ export interface DuplicatePair {
   reasons: DuplicateReason[];
 }
 
-/** A name without case, accents, punctuation or extra spaces. */
-export const normaliseName = (name: string): string =>
-  name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+export { normaliseName };
 
 /** How many single-character changes turn one text into the other, counted up to `max + 1`. */
 export function distance(a: string, b: string, max: number): number {
