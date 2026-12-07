@@ -168,8 +168,50 @@ model User {
   submissions      Submission[]
   reviewing        SubmissionReviewer[]
   notifications    Notification[]
+  emails           UserEmail[]
 
   @@map("users")
+}
+
+enum UserEmailSource {
+  SIGNUP // the address the account was created with, or the one the owner moved it to
+  CONSOLIDATED // the address of an account that was joined to this one (#370)
+  ADDED_BY_ADMIN // kept by an administrator, with the document matching
+}
+
+// A person has a list of e-mails (ADR-011, #377). Exactly one is primary: the login address,
+// the same as users.email (kept in step by a trigger). Another address counts once confirmed;
+// unconfirmed it is kept for the record and claims nothing. No two people share an address
+// that counts (partial unique indexes, hand-written in the migration).
+model UserEmail {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  email       String // lower-cased
+  isPrimary   Boolean         @default(false) @map("is_primary")
+  confirmedAt DateTime?       @map("confirmed_at") // empty for the primary: the login service says it
+  source      UserEmailSource @default(SIGNUP)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  createdBy   String?         @map("created_by") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, email])
+  @@index([userId])
+  @@map("user_emails")
+}
+
+// A pair of entries someone said are not the same person (ADR-012). Keys are `user:<id>` or
+// `registration:<id>`, stored in order. Server only.
+model DuplicateDismissal {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  firstKey    String   @map("first_key")
+  secondKey   String   @map("second_key")
+  dismissedBy String?  @map("dismissed_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([eventId, firstKey, secondKey])
+  @@map("duplicate_dismissals")
 }
 
 // Roles are per edition. Participant/author/registered are derived states, never roles.

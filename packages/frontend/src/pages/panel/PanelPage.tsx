@@ -22,6 +22,13 @@ import {
   fetchAudiences,
   fetchPanelMembers,
   sendConfirmLink,
+  keepAccountEmail,
+  fetchDuplicates,
+  dismissDuplicate,
+  consolidateDuplicate,
+  type DuplicatePair,
+  type DuplicateSide,
+  removeAccountEmail,
   sendPasswordLink,
   setAccountPassword,
   updateAccount,
@@ -57,7 +64,7 @@ import './Panel.css';
 import { CountrySelect } from '../../components/shared/CountrySelect';
 import { Loading, PageLoading } from '../../components/shared/Loading';
 
-export type PanelTab = 'registrations' | 'papers' | 'people' | 'announcements' | 'requests';
+export type PanelTab = 'registrations' | 'papers' | 'people' | 'announcements' | 'requests' | 'duplicates';
 
 const TABS: { tab: PanelTab; path: string; adminOnly?: boolean }[] = [
   { tab: 'registrations', path: '' },
@@ -65,6 +72,7 @@ const TABS: { tab: PanelTab; path: string; adminOnly?: boolean }[] = [
   { tab: 'people', path: '/pessoas' },
   { tab: 'announcements', path: '/comunicados' },
   { tab: 'requests', path: '/pedidos', adminOnly: true },
+  { tab: 'duplicates', path: '/duplicados', adminOnly: true },
 ];
 
 const day = (iso: string, locale: string) =>
@@ -760,6 +768,10 @@ function PapersTab({ token, slug, message }: TabProps) {
   const { event } = useEvent();
   const load = useCallback(() => fetchPanelPapers(token, slug), [token, slug]);
   const { data, error, setError, reload } = useLoad<PanelPapers>(load, message);
+  // The address being kept in an account, as `<account id>|<e-mail>`, and whether it is being processed (#377).
+  const [keeping, setKeeping] = useState<string | null>(null);
+  const [keepBusy, setKeepBusy] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
   // Who can be chosen to review: the people with the Avaliador role in the edition (#232).
   const loadMembers = useCallback(() => fetchPanelMembers(token, slug), [token, slug]);
   const { data: people } = useLoad<PanelMembers>(loadMembers, message);
@@ -781,6 +793,20 @@ function PapersTab({ token, slug, message }: TabProps) {
     }
   };
   const reviewers = [...new Map((people?.members ?? []).filter((m) => m.role === 'REVIEWER').map((m) => [m.userId, m])).values()];
+  const keep = async (userId: string, email: string) => {
+    setKeepBusy(true);
+    setError(null);
+    setKept(null);
+    try {
+      await keepAccountEmail(token, slug, userId, email);
+      setKept(t('panel.papers.sameDocumentKept', { email }));
+      await reload();
+    } catch (err) {
+      setError(message(err));
+    }
+    setKeepBusy(false);
+    setKeeping(null);
+  };
   const change = async (action: () => Promise<unknown>) => {
     try {
       await action();
@@ -807,13 +833,48 @@ function PapersTab({ token, slug, message }: TabProps) {
               <li key={`${group.cpf ?? ''}|${group.country ?? ''}|${group.passport ?? ''}`}>
                 <strong>{group.cpf ? `CPF ${formatCpf(group.cpf)}` : `${group.passport ?? ''} (${group.country ?? ''})`}</strong>
                 {': '}
-                {group.lines
-                  .map((line) => `${line.fullName} (${line.email}, ${line.papers.length ? t('panel.papers.sameDocumentPapers', { numbers: line.papers.join(', ') }) : t('panel.papers.sameDocumentAccount')})`)
-                  .join('; ')}
+                {group.lines.map((line, index) => (
+                  <span key={line.email}>
+                    {index > 0 && '; '}
+                    {`${line.fullName} (${line.email}, ${line.papers.length ? t('panel.papers.sameDocumentPapers', { numbers: line.papers.join(', ') }) : t('panel.papers.sameDocumentAccount')})`}
+                    {/* An address with no account of its own can be kept in the account that holds the document (ADR-011). */}
+                    {group.userId && line.canKeep && keeping !== `${group.userId}|${line.email}` && (
+                      <>
+                        {' '}
+                        <button
+                          className="account__button account__button--quiet"
+                          type="button"
+                          disabled={keepBusy}
+                          aria-label={t('panel.papers.sameDocumentKeepFor', { email: line.email })}
+                          onClick={() => setKeeping(`${group.userId}|${line.email}`)}
+                        >
+                          {t('panel.papers.sameDocumentKeep')}
+                        </button>
+                      </>
+                    )}
+                    {group.userId && keeping === `${group.userId}|${line.email}` && (
+                      <>
+                        {' '}
+                        <span>{t('panel.papers.sameDocumentKeepConfirm', { email: line.email })}</span>{' '}
+                        <button className="account__button" type="button" disabled={keepBusy} onClick={() => void keep(group.userId!, line.email)}>
+                          {keepBusy ? t('common.processing') : t('panel.papers.sameDocumentKeepYes')}
+                        </button>{' '}
+                        <button className="account__button account__button--quiet" type="button" disabled={keepBusy} onClick={() => setKeeping(null)}>
+                          {t('common.cancel')}
+                        </button>
+                      </>
+                    )}
+                  </span>
+                ))}
               </li>
             ))}
           </ul>
         </div>
+      )}
+      {kept && (
+        <p className="account__notice" role="status" data-testid="email-kept">
+          {kept}
+        </p>
       )}
       <p className="panel__meta">{t('panel.papers.reviewersHint')}</p>
       {people && reviewers.length === 0 && (
@@ -929,6 +990,7 @@ function AccountRow({
   onPasswordLink,
   onConfirmLink,
   onPasswordSet,
+  onRemoveEmail,
 }: {
   account: PanelAccount;
   canManage: MemberRole[];
@@ -944,9 +1006,12 @@ function AccountRow({
   onPasswordLink: () => void;
   onConfirmLink: () => void;
   onPasswordSet: (password: string) => Promise<boolean>;
+  onRemoveEmail: (email: string) => void;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'view' | 'edit' | 'password' | 'confirm-link' | 'set-password'>('view');
+  /** The other address the owner is about to take off. */
+  const [removing, setRemoving] = useState<string | null>(null);
   const [email, setEmail] = useState(account.email);
   const [cpf, setCpf] = useState(account.cpf ? formatCpf(account.cpf) : '');
   const [passport, setPassport] = useState(account.passport ?? '');
@@ -1040,6 +1105,47 @@ function AccountRow({
               {account.email}
               {account.institution ? ` · ${account.institution}` : ''}
             </span>
+            {/* The person's other addresses (ADR-011); only the owner takes one off. */}
+            {(account.otherEmails ?? []).map((other) => (
+              <span key={other} data-testid="account-other-email">
+                <br />
+                <span className="panel__meta">{t('panel.people.otherEmail', { email: other })}</span>
+                {owner && removing !== other && (
+                  <>
+                    {' '}
+                    <button
+                      className="account__button account__button--quiet"
+                      type="button"
+                      disabled={busy}
+                      aria-label={t('panel.people.removeEmailFor', { email: other })}
+                      onClick={() => setRemoving(other)}
+                    >
+                      {t('panel.people.remove')}
+                    </button>
+                  </>
+                )}
+                {owner && removing === other && (
+                  <>
+                    {' '}
+                    <span>{t('panel.people.removeEmailConfirm', { email: other })}</span>{' '}
+                    <button
+                      className="account__button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        onRemoveEmail(other);
+                        setRemoving(null);
+                      }}
+                    >
+                      {t('panel.people.removeEmailYes')}
+                    </button>{' '}
+                    <button className="account__button account__button--quiet" type="button" onClick={() => setRemoving(null)}>
+                      {t('common.cancel')}
+                    </button>
+                  </>
+                )}
+              </span>
+            ))}
             {account.unconfirmed && (
               <>
                 <br />
@@ -1393,6 +1499,12 @@ function PeopleTab({ token, slug, message }: TabProps) {
                     return t('panel.people.passwordLinkSent', { email: a.email });
                   })
                 }
+                onRemoveEmail={(email) =>
+                  void run(a.userId, async () => {
+                    await removeAccountEmail(token, slug, a.userId, email);
+                    return t('panel.people.removeEmailDone', { email });
+                  })
+                }
               />
             ))}
           </tbody>
@@ -1452,6 +1564,173 @@ function RequestsTab({ token, slug, message }: TabProps) {
           </span>
         </div>
       ))}
+    </>
+  );
+}
+
+// ───────────────────────────── Possible duplicates (ADR-012, #370) ─────────────────────────────
+
+/** One side of a pair: who it is and what it has in the edition. */
+function DuplicateSideCard({ side }: { side: DuplicateSide }) {
+  const { t } = useTranslation();
+  const document = side.cpf ? `CPF ${formatCpf(side.cpf)}` : side.passport ? `${side.passport} (${side.country ?? ''})` : t('panel.duplicates.noDocument');
+  return (
+    <div data-testid="duplicate-side">
+      <span className="panel__meta">{t(`panel.duplicates.kind.${side.kind}`)}</span>
+      <br />
+      <strong>{side.fullName || side.email}</strong>
+      <br />
+      <span className="panel__meta">{[side.email, ...side.otherEmails].join(' · ')}</span>
+      {side.unconfirmed && (
+        <>
+          <br />
+          <span className="panel__flag">{t('panel.people.unconfirmed')}</span>
+        </>
+      )}
+      <br />
+      <span className="panel__meta">{document}</span>
+      <br />
+      <span className="panel__meta">
+        {side.registration ? t('panel.duplicates.registration', { state: t(`panel.states.${side.registration}`) }) : t('panel.duplicates.noRegistration')}
+        {side.papers.length > 0 && ` · ${t('panel.duplicates.papers', { numbers: side.papers.join(', ') })}`}
+        {side.roles.length > 0 && ` · ${side.roles.map((r) => t(`panel.roles.${r}`)).join(', ')}`}
+      </span>
+    </div>
+  );
+}
+
+function DuplicatesTab({ token, slug, message, onCount }: TabProps & { onCount: (count: number) => void }) {
+  const { t } = useTranslation();
+  const load = useCallback(async () => {
+    const answer = await fetchDuplicates(token, slug);
+    onCount(answer.pairs.length);
+    return answer;
+  }, [token, slug, onCount]);
+  const { data, error, setError, reload } = useLoad<{ pairs: DuplicatePair[] }>(load, message);
+  // What is about to be joined, and how far the two confirmations went.
+  const [plan, setPlan] = useState<{ pair: string; keep: DuplicateSide; gone: DuplicateSide; sure: boolean } | null>(null);
+  const [busyPair, setBusyPair] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const busy = busyPair !== null;
+
+  if (!data) return error ? <Problem text={error} /> : <Loading />;
+  const run = async (pair: string, work: () => Promise<unknown>, done: string) => {
+    setBusyPair(pair);
+    setError(null);
+    setNote(null);
+    try {
+      await work();
+      setNote(done);
+      await reload();
+    } catch (err) {
+      setError(message(err));
+    }
+    setBusyPair(null);
+    setPlan(null);
+  };
+  return (
+    <>
+      <p>{t('panel.duplicates.intro')}</p>
+      <Problem text={error} />
+      {note && (
+        <p className="account__notice account__notice--ok" role="status">
+          {note}
+        </p>
+      )}
+      {data.pairs.length === 0 && <p data-testid="no-duplicates">{t('panel.duplicates.none')}</p>}
+      {data.pairs.map((pair) => {
+        const id = `${pair.first.key}|${pair.second.key}`;
+        const sides = [pair.first, pair.second];
+        const account = sides.find((s) => s.kind === 'user')!;
+        const registration = sides.find((s) => s.kind === 'registration');
+        const planned = plan?.pair === id ? plan : null;
+        return (
+          <div className="account__card" key={id} data-testid="duplicate-pair">
+            <p className="panel__meta" data-testid="duplicate-reasons">
+              {pair.reasons.map((r) => t(`panel.duplicates.reason.${r}`)).join(' · ')}
+            </p>
+            <div className="panel__duplicate">
+              {sides.map((side) => (
+                <DuplicateSideCard key={side.key} side={side} />
+              ))}
+            </div>
+            {!pair.canAct && <p className="panel__meta">{t('panel.duplicates.ownerOnly')}</p>}
+            {!planned && (
+              <span className="panel__row-actions">
+                {pair.canAct && registration && (
+                  <button className="account__button" type="button" disabled={busy} onClick={() => setPlan({ pair: id, keep: account, gone: registration, sure: false })}>
+                    {t('panel.duplicates.joinRegistration')}
+                  </button>
+                )}
+                {pair.canAct &&
+                  !registration &&
+                  sides.map((keep) => {
+                    const gone = sides.find((s) => s !== keep)!;
+                    return gone.canGo ? (
+                      <button className="account__button" type="button" key={keep.key} disabled={busy} onClick={() => setPlan({ pair: id, keep, gone, sure: false })}>
+                        {t('panel.duplicates.keep', { email: keep.email })}
+                      </button>
+                    ) : null;
+                  })}
+                <button
+                  className="account__button account__button--quiet"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(id, () => dismissDuplicate(token, slug, pair.first.key, pair.second.key), t('panel.duplicates.dismissed'))}
+                >
+                  {t('panel.duplicates.dismiss')}
+                </button>
+                <Processing when={busyPair === id} />
+              </span>
+            )}
+            {planned && (
+              <div className="account__notice" role="group" aria-label={t('panel.duplicates.previewTitle')} data-testid="duplicate-preview">
+                <strong>{t('panel.duplicates.previewTitle')}</strong>
+                <ul>
+                  <li>{t('panel.duplicates.previewKeep', { email: planned.keep.email })}</li>
+                  <li>
+                    {planned.gone.kind === 'registration'
+                      ? t('panel.duplicates.previewRegistration', { email: planned.gone.email })
+                      : t('panel.duplicates.previewGone', { email: planned.gone.email })}
+                  </li>
+                  <li>
+                    {t('panel.duplicates.previewMoves', {
+                      what: [
+                        planned.gone.registration ? t('panel.duplicates.registration', { state: t(`panel.states.${planned.gone.registration}`) }) : null,
+                        planned.gone.papers.length > 0 ? t('panel.duplicates.papers', { numbers: planned.gone.papers.join(', ') }) : null,
+                        ...planned.gone.roles.map((r) => t(`panel.roles.${r}`)),
+                        t('panel.duplicates.previewEmails', { emails: [planned.gone.email, ...planned.gone.otherEmails].join(', ') }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · '),
+                    })}
+                  </li>
+                </ul>
+                <p>{planned.sure ? t('panel.duplicates.sure') : t('panel.duplicates.noUndo')}</p>
+                <span className="panel__row-actions">
+                  {!planned.sure ? (
+                    <button className="account__button" type="button" disabled={busy} onClick={() => setPlan({ ...planned, sure: true })}>
+                      {t('panel.duplicates.continue')}
+                    </button>
+                  ) : (
+                    <button
+                      className="account__button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void run(id, () => consolidateDuplicate(token, slug, planned.keep.key, planned.gone.key), t('panel.duplicates.joined', { email: planned.keep.email }))}
+                    >
+                      {busyPair === id ? t('common.processing') : t('panel.duplicates.yes')}
+                    </button>
+                  )}
+                  <button className="account__button account__button--quiet" type="button" disabled={busy} onClick={() => setPlan(null)}>
+                    {t('common.cancel')}
+                  </button>
+                </span>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -1592,6 +1871,8 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
   // no role would see the panel's menu before "page not found", and "Pedidos" would arrive late (#324).
   const [roleKnown, setRoleKnown] = useState(false);
   const [denied, setDenied] = useState(false);
+  // How many possible duplicates wait (#370): shown on the tab, to administrators only.
+  const [duplicates, setDuplicates] = useState<number | null>(null);
 
   const message = useCallback(
     (err: unknown) => {
@@ -1623,6 +1904,18 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
     };
   }, [token, event]);
 
+  useEffect(() => {
+    if (!token || !event || !admin || tab === 'duplicates') return;
+    let active = true;
+    // Only the number for the tab; the tab itself loads and reports its own errors.
+    fetchDuplicates(token, event.slug)
+      .then((d) => active && setDuplicates(d.pairs.length))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [token, event, admin, tab]);
+
   if (!auth.enabled || denied) return <NotFoundPage />;
   if (!event) return null;
   // The session is still being read: say so, under the page's title (#324).
@@ -1636,6 +1929,7 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
   else if (tab === 'people') content = <PeopleTab {...props} />;
   else if (tab === 'announcements') content = <AnnouncementsTab {...props} />;
   else if (tab === 'requests') content = <RequestsTab {...props} />;
+  else if (tab === 'duplicates') content = <DuplicatesTab {...props} onCount={setDuplicates} />;
   else content = <RegistrationsTab {...props} />;
 
   return (
@@ -1648,6 +1942,9 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
               TABS.filter((x) => !x.adminOnly || admin).map((x) => (
                 <Link key={x.tab} to={`${base}${x.path}`} aria-current={x.tab === tab ? 'page' : undefined}>
                   {t(`panel.tabs.${x.tab}`)}
+                  {x.tab === 'duplicates' && duplicates !== null && duplicates > 0 && (
+                    <span data-testid="duplicates-count">{` (${duplicates})`}</span>
+                  )}
                 </Link>
               ))}
           </nav>

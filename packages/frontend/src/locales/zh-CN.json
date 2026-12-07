@@ -579,7 +579,8 @@
       "papers": "论文",
       "people": "人员与角色",
       "requests": "申请",
-      "announcements": "通知公告"
+      "announcements": "通知公告",
+      "duplicates": "可能的重复"
     },
     "states": {
       "PAID": "已付款",
@@ -657,9 +658,14 @@
       "withdrawFor": "撤回第 {{number}} 号论文",
       "withdrawConfirm": "确定撤回第 {{number}} 号论文吗？作者将收到通知。",
       "sameDocumentTitle": "同一人使用多个邮箱",
-      "sameDocumentBody": "在作者中对应多个邮箱的证件。征稿限制已将每个证件视为同一人。",
+      "sameDocumentBody": "在作者中对应多个邮箱的证件。征稿限制已将每个证件视为同一人。将邮箱保存到账户后，此人即可看到该论文。",
       "sameDocumentPapers": "第 {{numbers}} 号",
-      "sameDocumentAccount": "账户"
+      "sameDocumentAccount": "账户",
+      "sameDocumentKeep": "保存到账户",
+      "sameDocumentKeepFor": "将 {{email}} 保存到账户",
+      "sameDocumentKeepConfirm": "将 {{email}} 保存到此人的账户？",
+      "sameDocumentKeepYes": "是，保存",
+      "sameDocumentKept": "{{email}} 已保存到账户。"
     },
     "people": {
       "role": "角色",
@@ -694,6 +700,11 @@
       "confirmLink": "重新发送确认链接",
       "confirmLinkFor": "向 {{name}} 重新发送确认链接",
       "confirmLinkConfirm": "向 {{email}} 重新发送邮箱确认链接？",
+      "otherEmail": "其他邮箱：{{email}}",
+      "removeEmailFor": "移除 {{email}}",
+      "removeEmailConfirm": "从此账户移除 {{email}}？",
+      "removeEmailYes": "是，移除",
+      "removeEmailDone": "{{email}} 已从账户移除。",
       "pending": "为尚无账户者保留的角色",
       "add": "授予角色",
       "remove": "移除",
@@ -710,6 +721,39 @@
       "approve": "批准",
       "refuse": "拒绝"
     },
+    "duplicates": {
+      "intro": "可能属于同一人的账户和报名。合并前请核对：无法撤销。",
+      "none": "没有可能的重复。",
+      "kind": {
+        "user": "账户",
+        "registration": "无账户的报名"
+      },
+      "reason": {
+        "document": "证件相同",
+        "name": "姓名相同",
+        "email": "邮箱相似"
+      },
+      "noDocument": "无证件",
+      "registration": "报名：{{state}}",
+      "noRegistration": "无报名",
+      "papers": "论文第 {{numbers}} 号",
+      "ownerOnly": "只有网站所有者可以合并这些账户。",
+      "joinRegistration": "将报名并入账户",
+      "keep": "保留 {{email}}",
+      "dismiss": "不是同一人",
+      "dismissed": "已从列表中移除。",
+      "previewTitle": "将会发生什么",
+      "previewKeep": "保留账户 {{email}}。",
+      "previewGone": "账户 {{email}} 将不复存在，无法再登录。",
+      "previewRegistration": "使用 {{email}} 的报名将转入该账户。",
+      "previewMoves": "转入保留的账户：{{what}}。",
+      "previewEmails": "邮箱 {{emails}}",
+      "noUndo": "无法撤销。",
+      "sure": "确定吗？无法撤销。",
+      "continue": "继续",
+      "yes": "是，合并",
+      "joined": "已合并到账户 {{email}}。两个邮箱均已收到通知。"
+    },
     "errors": {
       "generic": "出了点问题。请稍后重试。",
       "not_logged_in": "您的会话已结束。请重新登录。",
@@ -718,6 +762,14 @@
       "owner_only": "只有网站所有者可以执行此操作。",
       "email_in_use": "已存在使用该电子邮箱的账户。",
       "email_in_paper": "该邮箱已是此人所在稿件中另一位作者的邮箱。请先更正稿件。",
+      "email_not_same_person": "本届没有任何记录将该邮箱与账户的证件关联。",
+      "email_not_found": "该邮箱不在此账户中。",
+      "invalid_pair": "无效的配对。",
+      "both_registered": "双方在本届都有报名。请先取消或移除其中一个。",
+      "share_a_paper": "两个邮箱出现在同一篇论文中。请先更正论文。",
+      "reviews_own_paper": "一方正在评审另一方的论文。请先取消评审。",
+      "registration_taken": "该报名已有账户。",
+      "owner_account": "网站所有者的账户不能移除。",
       "document_in_use": "该证件已用于其他账户。",
       "weak_password": "密码太弱：请至少使用 10 个字符，且不要使用本人的电子邮箱。",
       "account_not_found": "未找到账户。",

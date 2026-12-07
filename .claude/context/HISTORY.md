@@ -2,6 +2,14 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-06 — An organiser who could not confirm her e-mail, the unconfirmed mark in Pessoas, release to production
+
+- Rodrigo reported from production: a person given the Organizador role in November created her account, got no access, and the role stayed under "Papéis guardados para quem ainda não tem conta". Read on production: the account existed with the e-mail unconfirmed, the confirmation e-mail had been accepted by Resend, and a saved role is only applied on the first log-in of a confirmed account. So nothing was broken in the roles.
+- She then opened the link two hours after it was sent and was told it was no longer valid. Links by e-mail lasted 1 hour, the Supabase default. Rodrigo asked for 24 hours: `mailer_otp_exp` set to 86400 on `sieamb-prod` and `sieamb-dev` through the Management API. A fresh link was made by hand for her, the same way the site does it; she confirmed and the role was applied by itself.
+- **Pessoas** (#398, pull request #399): the red "E-mail não confirmado" under the person and "Reenviar link de confirmação" in the actions, asked by Rodrigo. The link is only asked for a login that exists and is unconfirmed, because asking one for an address without a login would create a second login apart from the account.
+- **Release** (pull request #400, `39fb7c2`), with Rodrigo's go: labelled backup first, no migrations, no new variables, counts unchanged.
+- **Lesson:** "sent" in the outbox and "the person could use it" are two things. The link's lifetime was a default nobody had chosen.
+
 ## 2026-12-01, afternoon and evening — Backups made private and proved, account e-mails recorded, release to production
 
 - **Docs merged** (#382, #378, #380, #381): the link check in CI, the production status, the runbooks and the personal data inventory.

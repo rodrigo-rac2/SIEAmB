@@ -579,7 +579,8 @@
       "papers": "Papers",
       "people": "People and roles",
       "requests": "Requests",
-      "announcements": "Announcements"
+      "announcements": "Announcements",
+      "duplicates": "Possible duplicates"
     },
     "states": {
       "PAID": "Paid",
@@ -657,9 +658,14 @@
       "withdrawFor": "Withdraw paper no. {{number}}",
       "withdrawConfirm": "Withdraw paper no. {{number}}? Its authors will be told.",
       "sameDocumentTitle": "Same person under more than one e-mail",
-      "sameDocumentBody": "Documents with more than one e-mail among the authors. The limits of the call already count each as one person.",
+      "sameDocumentBody": "Documents with more than one e-mail among the authors. The limits of the call already count each as one person. Keeping an e-mail in the account shows the paper to the person.",
       "sameDocumentPapers": "no. {{numbers}}",
-      "sameDocumentAccount": "account"
+      "sameDocumentAccount": "account",
+      "sameDocumentKeep": "Keep in the account",
+      "sameDocumentKeepFor": "Keep {{email}} in the account",
+      "sameDocumentKeepConfirm": "Keep {{email}} in this person's account?",
+      "sameDocumentKeepYes": "Yes, keep it",
+      "sameDocumentKept": "{{email}} kept in the account."
     },
     "people": {
       "role": "Role",
@@ -694,6 +700,11 @@
       "confirmLink": "Resend confirmation link",
       "confirmLinkFor": "Resend the confirmation link to {{name}}",
       "confirmLinkConfirm": "Resend {{email}} the link to confirm the e-mail?",
+      "otherEmail": "Other e-mail: {{email}}",
+      "removeEmailFor": "Remove {{email}}",
+      "removeEmailConfirm": "Remove {{email}} from this account?",
+      "removeEmailYes": "Yes, remove",
+      "removeEmailDone": "{{email}} removed from the account.",
       "pending": "Roles kept for people who have no account yet",
       "add": "Give the role",
       "remove": "Remove",
@@ -710,6 +721,39 @@
       "approve": "Approve",
       "refuse": "Refuse"
     },
+    "duplicates": {
+      "intro": "Accounts and registrations that may be the same person. Check before joining: it cannot be undone.",
+      "none": "No possible duplicates.",
+      "kind": {
+        "user": "Account",
+        "registration": "Registration without an account"
+      },
+      "reason": {
+        "document": "Same document",
+        "name": "Same name",
+        "email": "Similar e-mails"
+      },
+      "noDocument": "No document",
+      "registration": "Registration: {{state}}",
+      "noRegistration": "No registration",
+      "papers": "Papers no. {{numbers}}",
+      "ownerOnly": "Only the site owner can join these accounts.",
+      "joinRegistration": "Join the registration to the account",
+      "keep": "Keep {{email}}",
+      "dismiss": "Not the same person",
+      "dismissed": "Pair taken off the list.",
+      "previewTitle": "What will happen",
+      "previewKeep": "The account {{email}} stays.",
+      "previewGone": "The account {{email}} is removed and can no longer log in.",
+      "previewRegistration": "The registration made with {{email}} moves to that account.",
+      "previewMoves": "Moves to the account that stays: {{what}}.",
+      "previewEmails": "e-mails {{emails}}",
+      "noUndo": "It cannot be undone.",
+      "sure": "Are you sure? It cannot be undone.",
+      "continue": "Continue",
+      "yes": "Yes, join",
+      "joined": "Joined into the account {{email}}. Both addresses were told by e-mail."
+    },
     "errors": {
       "generic": "Something went wrong. Try again in a moment.",
       "not_logged_in": "Your session has ended. Log in again.",
@@ -718,6 +762,14 @@
       "owner_only": "Only the site owner can do that.",
       "email_in_use": "There is already an account with that e-mail.",
       "email_in_paper": "That e-mail already belongs to another author of a paper this person is in. Correct the paper first.",
+      "email_not_same_person": "Nothing in this edition ties that e-mail to the account's document.",
+      "email_not_found": "That e-mail is not in this account.",
+      "invalid_pair": "Invalid pair.",
+      "both_registered": "Both sides have a registration in this edition. Cancel or remove one first.",
+      "share_a_paper": "Both e-mails are in the same paper. Correct the paper first.",
+      "reviews_own_paper": "One side reviews a paper of the other. Remove the review assignment first.",
+      "registration_taken": "That registration already has an account.",
+      "owner_account": "The site owner's account cannot be removed.",
       "document_in_use": "That document is already on another account.",
       "weak_password": "Weak password: use at least 10 characters and do not use the person's e-mail.",
       "account_not_found": "Account not found.",

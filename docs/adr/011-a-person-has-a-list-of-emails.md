@@ -1,0 +1,39 @@
+# ADR-011: A person has a list of e-mails
+
+**Date:** 2026-12-06 · **Status:** Accepted · **Issues:** #377 (needed by #370, #371)
+
+## Context
+
+ADR-010 made the document say who a person is, but a person was still found by one address: the one of the account. Real people have two (the university's and a personal one), and whoever sends a paper types whichever they know. On production a co-author had an account under the personal address and was listed in a paper under the university one, with the same CPF. The limits counted them as one (ADR-010, decision 8), the panel showed "the same person under more than one e-mail", and the paper stayed hidden from the person, since a co-author's place waits for the e-mail and the document together (ADR-010, decision 9). The only fix was to change the address in the paper, and lose the other one.
+
+The same loss stood in the way of joining two accounts of one person (#370) and of repairing an account made with a mistyped address (#371): Rodrigo decided on 2026-11-27 that a person can have more than one e-mail, and on 2026-12-02 that nothing is repaired by hand until the addresses can be kept.
+
+## Decisions
+
+1. **A table of addresses per person.** `user_emails`: the account, the address in lower case, whether it is the primary one, when it was confirmed, where it came from (`SIGNUP`, `CONSOLIDATED`, `ADDED_BY_ADMIN`) and who added it. Server only, row-level security on with no policy.
+2. **Exactly one primary address: the login.** It is the same as `users.email`, kept in step by a trigger on `users` (a new account gets its line; a change of address moves it). Login, password recovery and every e-mail the site sends still use the primary only: Supabase Auth has one address per login.
+3. **An address counts when it is the primary or was confirmed.** An unconfirmed second address is kept for the record and claims nothing: no paper, no registration, no role. Otherwise a mistyped address that is really someone else's would hand that person's places to the wrong account.
+4. **No two people share an address that counts**, by a unique index over those lines only. This departs from "unique across the table" in #377 on purpose: an unconfirmed line does not keep the real holder of that address from creating an account with it.
+5. **Everything that finds a person by e-mail looks in the list:**
+   - a co-author's place: a line under any address of the account is a line of the account, still together with the document (ADR-010, decision 9 otherwise unchanged);
+   - the edital's limits: each author is counted by the line and by every address of the account behind it;
+   - a registration made with any of the addresses is joined at the next log-in, and a saved role given to any of them is applied;
+   - "is this author registered" in the panel, the name suggestions (one row per person, shown under the login address), announcements under the bell, and giving a role to an address;
+   - sign-up with an address that is in someone's list creates nothing: the mailbox gets the same "you already have an account" message as for an address already in use.
+6. **An Administrador keeps an address in an account from the panel's notice.** The action is offered on "the same person under more than one e-mail" for an address that has no account of its own, and the server accepts it only when a standing paper or a live registration of the edition lists that address with the account's document. That match plus the administrator's decision is what confirms it (Rodrigo, 2026-12-06): no link is sent to the address. Who over whom follows ADR-008, decision 9a. It is written to `audit_logs` and the person is told at the address they log in with.
+7. **Only the owner takes an address off the list or changes which one is the login**, the same power as changing someone's e-mail. Changing the login to an address already in the person's list makes that one the primary; the address left behind is dropped, as before.
+8. **An address with an account of its own is not kept this way.** That is two accounts of one person, joined in the panel (#370), which moves everything and keeps the address as `CONSOLIDATED`.
+
+## Consequences
+
+- A person never has to choose which address to give, and nothing typed for them is thrown away to make the data agree.
+- Two reads instead of one where an account is found by address (the list, then the account). The lists are small.
+- A second address cannot be used to log in or to recover a password. Someone who tries is told nothing different from any unknown address. If this turns out to confuse people, the "you already have an account" e-mail can name the login address masked.
+- The notice in the panel only goes away for a pair once the address is kept, the paper is corrected or the accounts are joined: it stays the place where an administrator sees that someone is listed in two ways.
+- `users.email` stays for now. Code that only needs the login address keeps reading it.
+
+## Built
+
+- Migration `20261206010000_user_emails` (table, indexes, trigger, one primary line per existing account, `search_people` per person), with its assertions in `packages/db/prisma/checks/`.
+- Server: `findAccountsByEmail` and the panel's account reads go through the list; `account-email-add` and `account-email-remove` in the admin function.
+- Panel: "Guardar na conta" on the notice of the papers tab; the other addresses under each person in the people tab, with "Remover" for the owner.

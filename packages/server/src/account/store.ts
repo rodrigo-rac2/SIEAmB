@@ -119,6 +119,13 @@ export interface AccountStore {
    * already has an account, and skips an event where the account already has one.
    */
   linkRegistrationsByEmail(userId: string, email: string): Promise<number>;
+  /** Every address of the account that counts (ADR-011), lower case, the login address first. */
+  listEmails(userId: string): Promise<string[]>;
+  /**
+   * The account that holds this address as another address of theirs, not as the one it logs
+   * in with (ADR-011); null when nobody does.
+   */
+  findSecondaryEmailOwner(email: string): Promise<string | null>;
   listRegistrations(userId: string): Promise<OwnRegistration[]>;
 
   /** Registrations with this CPF, or this passport and country. Empty for an empty query. */

@@ -6,7 +6,7 @@ Plataforma web do **SIEAmB**, evento científico promovido pela UFCG (Programa d
 
 🗂️ **Backlog:** [GitHub Issues](https://github.com/rodrigo-rac2/SIEAmB/issues) organizadas por [milestones](https://github.com/rodrigo-rac2/SIEAmB/milestones) (ver [Backlog e processo](#backlog-e-processo))
 
-🧭 **Decisões técnicas:** [docs/adr/](docs/adr/) (ADR-001 a ADR-010) · o plano original de agosto de 2026, mantido como histórico, está em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+🧭 **Decisões técnicas:** [docs/adr/](docs/adr/) (ADR-001 a ADR-012) · o plano original de agosto de 2026, mantido como histórico, está em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 
 📌 **Status atual e histórico:** [.claude/context/STATUS.md](.claude/context/STATUS.md) e [.claude/context/HISTORY.md](.claude/context/HISTORY.md)
 
@@ -83,7 +83,7 @@ SIEAmB/
 │   ├── payments/            #   pedidos, status, webhook do Mercado Pago, job em segundo plano
 │   └── registrations/       #   aviso de inscrição recebida
 ├── docs/
-│   ├── adr/                 # Decisões técnicas (001 a 010): leia antes de mudar como algo funciona
+│   ├── adr/                 # Decisões técnicas (001 a 012): leia antes de mudar como algo funciona
 │   ├── db-backups.md        # Como o backup é feito e como restaurar
 │   └── IMPLEMENTATION_PLAN.md   # Plano de agosto de 2026, mantido como histórico
 ├── packages/
@@ -179,7 +179,7 @@ Regras práticas: a identidade da edição atual entra no `theme` do evento (nã
 
 ## Contas, trabalhos e painel da organização
 
-No ar em produção desde 19/11/2026. Decisões em [ADR-007](docs/adr/007-accounts.md), [ADR-008](docs/adr/008-submissions-and-organisation.md) e [ADR-010](docs/adr/010-identity-by-document.md).
+No ar em produção desde 19/11/2026. Decisões em [ADR-007](docs/adr/007-accounts.md), [ADR-008](docs/adr/008-submissions-and-organisation.md), [ADR-010](docs/adr/010-identity-by-document.md) e [ADR-011](docs/adr/011-a-person-has-a-list-of-emails.md).
 
 - **Conta**: nome, e-mail e documento (CPF, passaporte com o país, ou os dois); a senha é escolhida depois do link de confirmação, na mesma tela em que a pessoa confere o documento. Cada documento tem uma única conta. A conta é opcional para se inscrever e obrigatória para enviar trabalho.
 - **Quem é cada pessoa** (ADR-010): o documento, não o e-mail. As regras de leitura (CPF com dígitos válidos, passaporte em maiúsculas e sem separadores, país escolhido de uma lista e nunca o Brasil) valem igual no navegador, no servidor e no banco.

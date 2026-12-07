@@ -81,6 +81,7 @@ function AppRoutes() {
           <Route path="painel/trabalhos" element={<PanelPage tab="papers" />} />
           <Route path="painel/pessoas" element={<PanelPage tab="people" />} />
           <Route path="painel/pedidos" element={<PanelPage tab="requests" />} />
+          <Route path="painel/duplicados" element={<PanelPage tab="duplicates" />} />
           <Route path="avaliacoes" element={<ReviewingPage />} />
           <Route path="meus-trabalhos" element={<MyPapersPage />} />
           <Route path="meus-trabalhos/novo" element={<PaperFormPage />} />

@@ -57,7 +57,14 @@ export interface PanelPaper {
 export interface PanelPapers {
   role: PanelRole;
   /** To administrators: one document under more than one address among the papers that stand (ADR-010). */
-  sameDocument?: { cpf: string | null; passport: string | null; country: string | null; lines: { email: string; fullName: string; papers: number[] }[] }[];
+  sameDocument?: {
+    cpf: string | null;
+    passport: string | null;
+    country: string | null;
+    /** The account that holds the document, where an address can be kept (ADR-011); null without one. */
+    userId?: string | null;
+    lines: { email: string; fullName: string; papers: number[]; canKeep?: boolean }[];
+  }[];
   /** Set while the organisers have submissions closed by hand (#236). */
   closed?: { closedAt: string; closedBy: string } | null;
   counts: { total: number; withdrawn: number };
@@ -75,6 +82,8 @@ export interface PanelMembers {
   accounts: {
     userId: string;
     email: string;
+    /** The person's other addresses (ADR-011). */
+    otherEmails?: string[];
     fullName: string;
     institution: string | null;
     /** Sent to the owner only, who is the one who can change them (#272, ADR-010). */
@@ -136,6 +145,14 @@ const KNOWN_ERRORS = [
   'already_confirmed',
   'email_in_use',
   'email_in_paper',
+  'email_not_same_person',
+  'email_not_found',
+  'invalid_pair',
+  'both_registered',
+  'share_a_paper',
+  'reviews_own_paper',
+  'registration_taken',
+  'owner_account',
   'document_in_use',
   'weak_password',
 ] as const;
@@ -170,6 +187,38 @@ async function request<T>(method: 'GET' | 'POST', action: string, token: string,
 export const fetchPanelRegistrations = (token: string, slug: string) => request<PanelRegistrations>('GET', 'registrations', token, slug);
 export const fetchPanelPapers = (token: string, slug: string) => request<PanelPapers>('GET', 'submissions', token, slug);
 export const fetchPanelMembers = (token: string, slug: string) => request<PanelMembers>('GET', 'members', token, slug);
+/** One side of a possible duplicate: an account, or a registration that no account has (ADR-012). */
+export interface DuplicateSide {
+  /** `user:<id>` or `registration:<id>`. */
+  key: string;
+  kind: 'user' | 'registration';
+  fullName: string;
+  email: string;
+  otherEmails: string[];
+  cpf: string | null;
+  passport: string | null;
+  country: string | null;
+  registration: PanelState | null;
+  papers: number[];
+  roles: MemberRole[];
+  unconfirmed: boolean;
+  /** Whether this side may be the one that goes away: never the owner's account or the viewer's own. */
+  canGo: boolean;
+}
+export interface DuplicatePair {
+  reasons: ('document' | 'name' | 'email')[];
+  first: DuplicateSide;
+  second: DuplicateSide;
+  /** Whether the viewer may join them: an administrator does not act on another administrator or on the owner. */
+  canAct: boolean;
+}
+export const fetchDuplicates = (token: string, slug: string) => request<{ pairs: DuplicatePair[] }>('GET', 'duplicates', token, slug);
+export const dismissDuplicate = (token: string, slug: string, first: string, second: string) =>
+  request<{ ok: true }>('POST', 'duplicate-dismiss', token, slug, { first, second });
+/** Joins `gone` (an account or a registration) into the account `keep`. It cannot be undone. */
+export const consolidateDuplicate = (token: string, slug: string, keep: string, gone: string) =>
+  request<{ ok: true }>('POST', 'duplicate-consolidate', token, slug, { keep, gone });
+
 export const fetchPanelRequests = (token: string, slug: string) => request<{ requests: PanelRequest[] }>('GET', 'link-requests', token, slug);
 
 export const createPanelRegistration = (token: string, slug: string, input: Record<string, unknown>) =>
@@ -244,6 +293,12 @@ export const sendPasswordLink = (token: string, slug: string, userId: string) =>
 /** Sends the confirmation link again to someone whose e-mail is not confirmed (#398). */
 export const sendConfirmLink = (token: string, slug: string, userId: string) =>
   request<{ ok: true; queued: boolean }>('POST', 'account-confirm-link', token, slug, { userId });
+/** Keeps one more address in a person's list, from the notice of the papers tab (ADR-011, #377). */
+export const keepAccountEmail = (token: string, slug: string, userId: string, email: string) =>
+  request<{ ok: true; changed: boolean }>('POST', 'account-email-add', token, slug, { userId, email });
+/** The owner takes an address off a person's list (ADR-011). */
+export const removeAccountEmail = (token: string, slug: string, userId: string, email: string) =>
+  request<{ ok: true }>('POST', 'account-email-remove', token, slug, { userId, email });
 /** The owner sets someone's password (#272). */
 export const setAccountPassword = (token: string, slug: string, userId: string, password: string) =>
   request<{ ok: true }>('POST', 'account-password-set', token, slug, { userId, password });

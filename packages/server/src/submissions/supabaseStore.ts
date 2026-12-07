@@ -81,11 +81,18 @@ interface AccountRow {
   cpf: string | null;
   passport: string | null;
   country: string;
+  user_emails: { email: string; is_primary: boolean; confirmed_at: string | null }[] | null;
 }
-const ACCOUNT_REF = 'id,email,cpf,passport,country';
+const ACCOUNT_REF = 'id,email,cpf,passport,country,user_emails!user_emails_user_id_fkey(email,is_primary,confirmed_at)';
+/** An address counts when it is the login address or was confirmed (ADR-011). */
+const COUNTS = 'or=(is_primary.is.true,confirmed_at.not.is.null)';
 const toAccountRef = (row: AccountRow): AccountRef => ({
   id: row.id,
   email: row.email,
+  emails: [
+    row.email.toLowerCase(),
+    ...(row.user_emails ?? []).filter((e) => !e.is_primary && e.confirmed_at !== null).map((e) => e.email),
+  ],
   // The country column is never empty; it only says something next to a passport.
   document: { cpf: row.cpf, passport: row.passport, country: row.passport ? row.country : null },
 });
@@ -265,8 +272,11 @@ export class SupabaseSubmissionStore implements SubmissionStore {
 
   async findAccountsByEmail(emails: string[]): Promise<AccountRef[]> {
     if (emails.length === 0) return [];
-    const list = emails.map((e) => quoted(e.toLowerCase())).join(',');
-    const rows = await this.rest.request<AccountRow[]>(`users?email=in.(${q(list)})&select=${ACCOUNT_REF}`);
+    const list = [...new Set(emails.map((e) => e.toLowerCase()))].map(quoted).join(',');
+    const owners = await this.rest.request<{ user_id: string }[]>(`user_emails?email=in.(${q(list)})&${COUNTS}&select=user_id`);
+    if (owners.length === 0) return [];
+    const ids = [...new Set(owners.map((o) => o.user_id))].map(q).join(',');
+    const rows = await this.rest.request<AccountRow[]>(`users?id=in.(${ids})&select=${ACCOUNT_REF}`);
     return rows.map(toAccountRef);
   }
 

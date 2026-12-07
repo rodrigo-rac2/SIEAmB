@@ -4,6 +4,7 @@ import { renderAccountEmail } from '../account/emails';
 import { deliverWithin, notifyUsers, sendThroughOutbox, type OutboxDeps, type OutboxMail } from '../core/outbox';
 import { emailLocale, layoutEmail } from '../payments/emailTemplates';
 import { json, readJsonObject, type Log } from '../payments/http';
+import { KEY, findPairs, orderKeys, type Candidate } from './duplicates';
 import { audienceFor, firstName, isTestAddress } from '../payments/notifications';
 import { isPassportCountry, isValidCpf, isValidPassport, normalizePassport, readDocument } from '../core/document';
 import {
@@ -15,6 +16,7 @@ import {
   type AdminRegistration,
   type AdminSubmission,
   type Audience,
+  type ConsolidationRefusal,
   type Person,
   type AdminStore,
   type ManualStatus,
@@ -326,10 +328,16 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
   // An author is the person of a registration by the address or by the document (ADR-010,
   // decision 11): someone registered under another e-mail is still registered. A passport
   // registered before the form asked for its country (stored as BR) matches by the number.
+  // And by any address of the person's list (ADR-011): a paper may list one, the registration another.
+  const accounts = await deps.store.listAccounts();
+  const holderOf = new Map<string, Account>();
+  for (const account of accounts) for (const address of [account.email.toLowerCase(), ...account.otherEmails]) holderOf.set(address, account);
   type Line = AdminSubmission['authors'][number];
   const registrationOf = (a: Line): RegistrationState | null => {
+    const person = holderOf.get(a.email);
     const found =
       registrations.find((r) => r.email === a.email) ??
+      (person ? registrations.find((r) => r.userId === person.id || holderOf.get(r.email) === person) : undefined) ??
       (a.cpf ? registrations.find((r) => r.cpf === a.cpf) : undefined) ??
       (a.passport ? registrations.find((r) => r.passport === a.passport && (r.country === a.country || r.country === 'BR')) : undefined);
     return found?.state ?? null;
@@ -339,6 +347,7 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
   const admin = ctx.role === 'ADMIN';
   // The same document under more than one address, among the papers that stand: one person
   // listed in two ways. The limits already count them as one; this is for someone to look.
+  // Addresses of one person's list are one address here, the one they log in with (ADR-011).
   const sameDocument = new Map<string, { cpf: string | null; passport: string | null; country: string | null; lines: Map<string, { email: string; fullName: string; papers: number[] }> }>();
   for (const paper of all.filter((s) => !s.deletedAt)) {
     for (const a of paper.authors) {
@@ -351,21 +360,27 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
           country: byCpf ? null : (a.country ?? null),
           lines: new Map(),
         };
-        const line = group.lines.get(a.email) ?? { email: a.email, fullName: a.fullName, papers: [] };
-        line.papers.push(paper.number);
-        group.lines.set(a.email, line);
+        const address = holderOf.get(a.email)?.email ?? a.email;
+        const line = group.lines.get(address) ?? { email: address, fullName: a.fullName, papers: [] };
+        if (!line.papers.includes(paper.number)) line.papers.push(paper.number);
+        group.lines.set(address, line);
         sameDocument.set(key, group);
       }
     }
   }
   // The account that holds a listed document under yet another address is the same person too
   // (#357): shown with no paper, since the place waits until the line says the account's e-mail.
+  // That account is where an address of the group can be kept: `userId` says which, and
+  // `canKeep` marks the addresses that have no account of their own.
+  const keeper = new Map<string, Account>();
   if (admin && sameDocument.size > 0) {
-    for (const account of await deps.store.listAccounts()) {
+    for (const account of accounts) {
       const keys = [account.cpf ? `cpf:${account.cpf}` : null, account.passport ? `passport:${account.country}:${account.passport}` : null];
       for (const key of keys) {
         const group = key ? sameDocument.get(key) : undefined;
-        if (group && !group.lines.has(account.email)) group.lines.set(account.email, { email: account.email, fullName: account.fullName, papers: [] });
+        if (!group || !key) continue;
+        keeper.set(key, account);
+        if (!group.lines.has(account.email)) group.lines.set(account.email, { email: account.email, fullName: account.fullName, papers: [] });
       }
     }
   }
@@ -377,9 +392,15 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
     // To administrators only: it is made of documents.
     ...(admin
       ? {
-          sameDocument: [...sameDocument.values()]
-            .filter((g) => g.lines.size > 1)
-            .map((g) => ({ cpf: g.cpf, passport: g.passport, country: g.country, lines: [...g.lines.values()] })),
+          sameDocument: [...sameDocument]
+            .filter(([, g]) => g.lines.size > 1)
+            .map(([key, g]) => ({
+              cpf: g.cpf,
+              passport: g.passport,
+              country: g.country,
+              userId: keeper.get(key)?.id ?? null,
+              lines: [...g.lines.values()].map((l) => ({ ...l, canKeep: keeper.has(key) && !holderOf.has(l.email) })),
+            })),
         }
       : {}),
     submissions: all.map((s) => ({
@@ -581,7 +602,8 @@ async function accountUpdate(request: Request, deps: AdminDeps): Promise<Respons
   if (fields.length === 0) return json(200, { ok: true, changed: false });
   // An address another account already has (#289): asked here, because Supabase Auth answers it with
   // a 500 and a database error, not with a clear "in use".
-  if (patch.email && (await deps.store.findUserByEmail(patch.email))) return json(409, { error: 'email_in_use' });
+  // An address of the person's own list is theirs to log in with (ADR-011): it becomes the primary one.
+  if (patch.email && ((await deps.store.findUserByEmail(patch.email))?.id ?? target.id) !== target.id) return json(409, { error: 'email_in_use' });
   // Nor an address that is already another author of one of this person's papers: their line
   // could not take it (ADR-010).
   if (patch.email && (await deps.store.shareAPaper(target.email, patch.email))) return json(409, { error: 'email_in_paper' });
@@ -601,7 +623,10 @@ async function accountUpdate(request: Request, deps: AdminDeps): Promise<Respons
     const cpf = patch.cpf !== undefined ? patch.cpf : target.cpf;
     const passport = patch.passport !== undefined ? patch.passport : target.passport;
     const country = patch.passport ? (patch.country ?? null) : patch.passport === null ? null : target.country;
-    await deps.store.syncAuthorLines(target.email, patch.email ?? target.email, cpf || passport ? { cpf, passport, country } : null);
+    const document = cpf || passport ? { cpf, passport, country } : null;
+    await deps.store.syncAuthorLines(target.email, patch.email ?? target.email, document);
+    // The lines under the person's other addresses take the document too (ADR-011).
+    for (const other of target.otherEmails) if (other !== patch.email) await deps.store.syncAuthorLines(other, other, document);
   }
   await audit(deps, ctx, 'account.update', 'user', target.id, { email: target.email, fields, ...(patch.email ? { newEmail: patch.email } : {}) });
   // A changed address is told to the old one, which is where a surprised owner of the account would look.
@@ -771,6 +796,8 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
       .map((a) => ({
         userId: a.id,
         email: a.email,
+        /** The person's other addresses (ADR-011); only the owner takes one off. */
+        otherEmails: a.otherEmails,
         fullName: a.fullName,
         institution: a.institution,
         // The document is only for the owner, who is the one who can reset it (#272).
@@ -782,6 +809,247 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
         unconfirmed: unconfirmed.has(a.id),
       })),
   });
+}
+
+/**
+ * Keeps one more address in a person's list (ADR-011, #377), from the notice "the same person
+ * under more than one e-mail". Only an address that this edition already shows to be the
+ * person's: a paper or a registration lists it with the document of the account. That, and
+ * the administrator's decision, is what makes it count without a confirmation link.
+ */
+async function accountEmailAdd(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const found = await onAccount(request, deps, body);
+  if ('response' in found) return found.response;
+  const { ctx, target } = found;
+  const email = text(body.email, 200).toLowerCase();
+  if (!isEmail(email)) return json(400, { error: 'invalid_email' });
+  if (email === target.email.toLowerCase() || target.otherEmails.includes(email)) return json(200, { ok: true, changed: false });
+  // An address with an account of its own is two accounts of one person: that is joined, not kept here.
+  if (await deps.store.findUserByEmail(email)) return json(409, { error: 'email_in_use' });
+  const sameAs = (cpf: string | null, passport: string | null, country: string | null) =>
+    (cpf !== null && cpf === target.cpf) || (passport !== null && target.passport !== null && passport === target.passport && country === target.country);
+  const listed =
+    (await deps.store.listSubmissions(ctx.event.id)).some((s) => !s.deletedAt && s.authors.some((a) => a.email === email && sameAs(a.cpf ?? null, a.passport ?? null, a.country ?? null))) ||
+    (await deps.store.listRegistrations(ctx.event.id)).some((r) => !r.deletedAt && r.email === email && sameAs(r.cpf, r.passport, r.country));
+  if (!listed) return json(409, { error: 'email_not_same_person' });
+  // A paper that lists both addresses would have the person twice.
+  for (const own of [target.email, ...target.otherEmails]) {
+    if (await deps.store.shareAPaper(own, email)) return json(409, { error: 'email_in_paper' });
+  }
+  try {
+    await deps.store.addEmail(target.id, email, ctx.user.id, deps.now());
+  } catch (error) {
+    if (error instanceof AccountConflictError) return json(409, { error: 'email_in_use' });
+    throw error;
+  }
+  await audit(deps, ctx, 'account.email_add', 'user', target.id, { email: target.email, added: email });
+  if (target.id !== ctx.user.id) {
+    await sendThroughOutbox(
+      [
+        accountNotice(target.email, target.fullName, ctx.event.name, `account-email-add:${target.id}:${email}`, 'Outro e-mail foi guardado na sua conta', [
+          `A organização do ${ctx.event.name} guardou o endereço ${email} na sua conta, porque ele aparece com o seu documento em um trabalho ou em uma inscrição. O que estiver nesse endereço passa a aparecer na sua conta.`,
+          `Você continua entrando no site com ${target.email}.`,
+        ], loginUrl(deps, ctx)),
+      ],
+      deps,
+      deps.now(),
+    );
+    await notifyUsers([{ userId: target.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
+  }
+  return json(200, { ok: true, changed: true });
+}
+
+/** Takes an address off a person's list: the owner only, as with changing someone's e-mail (ADR-008 9a, ADR-011). */
+async function accountEmailRemove(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const found = await onAccount(request, deps, body);
+  if ('response' in found) return found.response;
+  const { ctx, target, owner } = found;
+  if (!owner) return json(403, { error: 'owner_only' });
+  const email = text(body.email, 200).toLowerCase();
+  if (!(await deps.store.removeEmail(target.id, email))) return json(404, { error: 'email_not_found' });
+  await audit(deps, ctx, 'account.email_remove', 'user', target.id, { email: target.email, removed: email });
+  return json(200, { ok: true });
+}
+
+// ───────────────────────────── Possible duplicates (ADR-012, #370) ─────────────────────────────
+
+/** A document as the audit log may hold it (ADR-010, decision 10): enough to recognise, not to read. */
+const maskedDocument = (cpf: string | null, passport: string | null, country: string | null): string | null =>
+  cpf ? `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : passport ? `${'*'.repeat(Math.max(passport.length - 3, 0))}${passport.slice(-3)} (${country ?? ''})` : null;
+
+/**
+ * Accounts, and registrations of the edition that no account has, that may be the same person:
+ * the same document, the same name, or addresses a few characters apart. For Administrador and
+ * the owner only: it shows documents, and nobody else is told that a possible duplicate exists.
+ */
+async function duplicates(request: Request, deps: AdminDeps): Promise<Response> {
+  const ctx = await context(request, deps, slugOf(request), 'ADMIN');
+  if ('response' in ctx) return ctx.response;
+  const owner = await isOwner(deps, ctx.user.id);
+  const viewer = { id: ctx.user.id, role: ctx.role, owner };
+  const shown = (email: string) => isTestAddress(ctx.user.email) || !RUN_ADDRESS.test(email);
+  const accounts = (await deps.store.listAccounts()).filter((a) => shown(a.email));
+  const registrations = (await deps.store.listRegistrations(ctx.event.id)).filter((r) => !r.deletedAt && shown(r.email));
+  const members = await deps.store.listMembers(ctx.event.id);
+  const papers = (await deps.store.listSubmissions(ctx.event.id)).filter((s) => !s.deletedAt);
+  const unconfirmed = new Set(await deps.auth.listUnconfirmed().catch(() => [] as string[]));
+  const adminIds = new Set(members.filter((m) => m.role === 'ADMIN').map((m) => m.userId));
+  const stateOf = (r: AdminRegistration | undefined): RegistrationState | null => (r ? ((r.manualStatus ?? paymentState(r)) as RegistrationState) : null);
+  const papersOf = (emails: string[]) => papers.filter((s) => s.authors.some((a) => emails.includes(a.email))).map((s) => s.number);
+
+  const sides = new Map<string, Record<string, unknown> & { mayAct: boolean }>();
+  const candidates: Candidate[] = [];
+  for (const a of accounts) {
+    const emails = [a.email.toLowerCase(), ...a.otherEmails];
+    candidates.push({ key: `user:${a.id}`, kind: 'user', fullName: a.fullName, emails, cpf: a.cpf, passport: a.passport, country: a.country });
+    sides.set(`user:${a.id}`, {
+      key: `user:${a.id}`,
+      kind: 'user',
+      fullName: a.fullName,
+      email: a.email,
+      otherEmails: a.otherEmails,
+      cpf: a.cpf,
+      passport: a.passport,
+      country: a.country,
+      registration: stateOf(registrations.find((r) => r.userId === a.id)),
+      papers: papersOf(emails),
+      roles: ROLES.filter((role) => members.some((m) => m.userId === a.id && m.role === role)),
+      unconfirmed: unconfirmed.has(a.id),
+      // The owner's account, and the account of whoever is looking, are never the one that goes away.
+      canGo: !a.owner && a.id !== ctx.user.id,
+      mayAct: mayActOn(viewer, { id: a.id, owner: a.owner, admin: adminIds.has(a.id) }),
+    });
+  }
+  for (const r of registrations.filter((x) => !x.userId)) {
+    const email = r.email.toLowerCase();
+    candidates.push({ key: `registration:${r.id}`, kind: 'registration', fullName: r.fullName, emails: [email], cpf: r.cpf, passport: r.passport, country: r.country });
+    sides.set(`registration:${r.id}`, {
+      key: `registration:${r.id}`,
+      kind: 'registration',
+      fullName: r.fullName,
+      email: r.email,
+      otherEmails: [],
+      cpf: r.cpf,
+      passport: r.passport,
+      country: r.passport ? r.country : null,
+      registration: stateOf(r),
+      papers: papersOf([email]),
+      roles: [],
+      unconfirmed: false,
+      canGo: true,
+      mayAct: true,
+    });
+  }
+  const dismissed = new Set(await deps.store.listDismissals(ctx.event.id));
+  return json(200, {
+    pairs: findPairs(candidates, dismissed).map((pair) => {
+      const [{ mayAct: a, ...first }, { mayAct: b, ...second }] = [sides.get(pair.first)!, sides.get(pair.second)!];
+      return { reasons: pair.reasons, first, second, canAct: a && b };
+    }),
+  });
+}
+
+/** The account behind a `user:<id>` key that the person may act on, or the response that says why not. */
+async function accountOfKey(deps: AdminDeps, ctx: Context, key: string): Promise<{ account: Account } | { response: Response }> {
+  const account = key.startsWith('user:') ? await deps.store.findAccount(key.slice('user:'.length)) : null;
+  if (!account) return { response: json(404, { error: 'account_not_found' }) };
+  const admin = (await deps.store.listMembers(ctx.event.id)).some((m) => m.userId === account.id && m.role === 'ADMIN');
+  const viewer = { id: ctx.user.id, role: ctx.role, owner: await isOwner(deps, ctx.user.id) };
+  if (!mayActOn(viewer, { id: account.id, owner: account.owner, admin })) return { response: json(403, { error: 'owner_only' }) };
+  return { account };
+}
+
+/** "Not the same person": the pair stops being listed, with who said so and when. */
+async function duplicateDismiss(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const ctx = await context(request, deps, body.eventSlug, 'ADMIN');
+  if ('response' in ctx) return ctx.response;
+  const [a, b] = [text(body.first, 60), text(body.second, 60)];
+  if (!KEY.test(a) || !KEY.test(b) || a === b) return json(400, { error: 'invalid_pair' });
+  const [first, second] = orderKeys(a, b);
+  await deps.store.dismissDuplicate(ctx.event.id, first, second, ctx.user.id);
+  await audit(deps, ctx, 'duplicate.dismiss', 'duplicate', null, { first, second });
+  return json(200, { ok: true });
+}
+
+const REFUSAL_STATUS: Record<ConsolidationRefusal, number> = {
+  same_account: 400,
+  account_not_found: 404,
+  registration_not_found: 404,
+  owner_account: 403,
+  both_registered: 409,
+  share_a_paper: 409,
+  reviews_own_paper: 409,
+  registration_taken: 409,
+};
+
+/**
+ * Joins two entries of one person: `keep` is the account that stays, `gone` the account that
+ * goes away or the registration that is joined to it. One database step moves everything, and
+ * it cannot be undone (Rodrigo, 2026-12-06): the audit line says what was moved, and both
+ * addresses are told.
+ */
+async function duplicateConsolidate(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const ctx = await context(request, deps, body.eventSlug, 'ADMIN');
+  if ('response' in ctx) return ctx.response;
+  const [keepKey, goneKey] = [text(body.keep, 60), text(body.gone, 60)];
+  if (!KEY.test(keepKey) || !KEY.test(goneKey) || !keepKey.startsWith('user:') || keepKey === goneKey) return json(400, { error: 'invalid_pair' });
+  const keep = await accountOfKey(deps, ctx, keepKey);
+  if ('response' in keep) return keep.response;
+  const notice = (to: string, name: string, key: string, paragraphs: string[]) =>
+    accountNotice(to, name, ctx.event.name, key, 'Seus cadastros foram reunidos', paragraphs, loginUrl(deps, ctx));
+
+  if (goneKey.startsWith('registration:')) {
+    const id = goneKey.slice('registration:'.length);
+    const registration = (await deps.store.listRegistrations(ctx.event.id)).find((r) => r.id === id);
+    // Only a registration of this edition: the panel of one edition does not reach into another.
+    if (!registration) return json(404, { error: 'registration_not_found' });
+    const result = await deps.store.consolidateRegistration(id, keep.account.id, ctx.user.id, deps.now());
+    if ('refused' in result) return json(REFUSAL_STATUS[result.refused], { error: result.refused });
+    await audit(deps, ctx, 'registration.consolidate', 'pre_registration', id, { userId: keep.account.id, email: keep.account.email, registrationEmail: result.email, emailKept: result.emailKept });
+    const text1 = `A organização do ${ctx.event.name} reuniu a inscrição feita com o e-mail ${registration.email} à conta de ${keep.account.email}. A inscrição e o pagamento aparecem nessa conta.`;
+    await sendThroughOutbox(
+      [...new Set([keep.account.email.toLowerCase(), registration.email.toLowerCase()])].map((to) =>
+        notice(to, keep.account.fullName, `consolidate-registration:${id}:${to}`, [text1, `Para entrar no site, use ${keep.account.email}.`]),
+      ),
+      deps,
+      deps.now(),
+    );
+    await notifyUsers([{ userId: keep.account.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
+    return json(200, { ok: true });
+  }
+
+  // Nobody removes the account they are logged in with.
+  if (goneKey === `user:${ctx.user.id}`) return json(409, { error: 'cannot_remove_self' });
+  const gone = await accountOfKey(deps, ctx, goneKey);
+  if ('response' in gone) return gone.response;
+  const result = await deps.store.consolidateAccounts(keep.account.id, gone.account.id, ctx.user.id, deps.now());
+  if ('refused' in result) return json(REFUSAL_STATUS[result.refused], { error: result.refused });
+  await audit(deps, ctx, 'account.consolidate', 'user', keep.account.id, {
+    email: keep.account.email,
+    gone: {
+      id: result.gone.id,
+      email: result.gone.email,
+      fullName: result.gone.fullName,
+      confirmed: result.gone.confirmed,
+      document: maskedDocument(result.gone.cpf, result.gone.passport, result.gone.country),
+    },
+    emails: result.emails,
+    moved: result.moved,
+  });
+  const text2 = `A organização do ${ctx.event.name} reuniu as contas de ${keep.account.email} e ${gone.account.email} em uma só. Trabalhos, inscrição, pagamentos e papéis estão agora na conta de ${keep.account.email}.`;
+  await sendThroughOutbox(
+    [...new Set([keep.account.email.toLowerCase(), gone.account.email.toLowerCase()])].map((to) =>
+      notice(to, keep.account.fullName, `consolidate-account:${gone.account.id}:${to}`, [text2, `Para entrar no site, use ${keep.account.email}. O outro endereço não entra mais.`]),
+    ),
+    deps,
+    deps.now(),
+  );
+  await notifyUsers([{ userId: keep.account.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
+  return json(200, { ok: true, moved: result.moved });
 }
 
 async function memberChange(request: Request, deps: AdminDeps, add: boolean): Promise<Response> {
@@ -1004,6 +1272,11 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   'account-update': { POST: accountUpdate },
   'account-password-link': { POST: accountPasswordLink },
   'account-confirm-link': { POST: accountConfirmLink },
+  'account-email-add': { POST: accountEmailAdd },
+  'account-email-remove': { POST: accountEmailRemove },
+  duplicates: { GET: duplicates },
+  'duplicate-dismiss': { POST: duplicateDismiss },
+  'duplicate-consolidate': { POST: duplicateConsolidate },
   'account-password-set': { POST: accountPasswordSet },
   'member-add': { POST: (request, deps) => memberChange(request, deps, true) },
   'member-remove': { POST: (request, deps) => memberChange(request, deps, false) },

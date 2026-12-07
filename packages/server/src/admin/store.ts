@@ -84,7 +84,10 @@ export interface Member {
 /** An account of the site, whatever its roles. `owner` is the platform administrator. */
 export interface Account {
   id: string;
+  /** The address the account logs in with. */
   email: string;
+  /** The person's other addresses that count (ADR-011), lower case, oldest first. */
+  otherEmails: string[];
   fullName: string;
   institution: string | null;
   /** Digits only; null for someone who gave none. */
@@ -107,6 +110,30 @@ export interface AccountPatch {
 }
 
 /** The new e-mail, CPF or passport already belongs to another account. */
+/** Why a join of two accounts, or of a registration to an account, was refused with nothing written (ADR-012). */
+export type ConsolidationRefusal =
+  | 'same_account'
+  | 'account_not_found'
+  | 'owner_account'
+  | 'both_registered'
+  | 'share_a_paper'
+  | 'reviews_own_paper'
+  | 'registration_not_found'
+  | 'registration_taken';
+
+export type AccountsJoined =
+  | {
+      ok: true;
+      /** The account that went away, as it was. */
+      gone: { id: string; email: string; fullName: string; cpf: string | null; passport: string | null; country: string | null; confirmed: boolean };
+      /** Its addresses, now in the list of the account that stays; `counts` is false for one that was never confirmed. */
+      emails: { email: string; counts: boolean }[];
+      moved: Record<string, number>;
+    }
+  | { refused: ConsolidationRefusal };
+
+export type RegistrationJoined = { ok: true; email: string; emailKept: boolean } | { refused: ConsolidationRefusal };
+
 export class AccountConflictError extends Error {
   constructor() {
     super('account_conflict');
@@ -191,6 +218,13 @@ export interface AdminStore {
    */
   shareAPaper(emailA: string, emailB: string): Promise<boolean>;
   /**
+   * Keeps one more address in the person's list, as confirmed (ADR-011). Throws
+   * AccountConflictError when the address already counts for someone.
+   */
+  addEmail(userId: string, email: string, by: string, now: Date): Promise<void>;
+  /** Takes an address off the person's list; never the one they log in with. False when it was not there. */
+  removeEmail(userId: string, email: string): Promise<boolean>;
+  /**
    * Carries the owner's change of an account to that person's lines in papers (ADR-010):
    * the new address in place of the old one, and, when the account has a document, that
    * document on every line of the address. Without it the person's papers stop being theirs.
@@ -199,11 +233,20 @@ export interface AdminStore {
 
   listMembers(eventId: string): Promise<Member[]>;
   listInvites(eventId: string): Promise<Invite[]>;
+  /** The account that holds the address, as its login or as another address that counts (ADR-011). */
   findUserByEmail(email: string): Promise<{ id: string; email: string; fullName: string } | null>;
   addMember(eventId: string, userId: string, role: MemberRole, by: string): Promise<void>;
   removeMember(eventId: string, userId: string, role: MemberRole): Promise<void>;
   addInvite(eventId: string, email: string, role: MemberRole, by: string): Promise<void>;
   removeInvite(eventId: string, email: string, role: MemberRole): Promise<void>;
+
+  /** Pairs someone said are not the same person, as `first|second` (ADR-012). */
+  listDismissals(eventId: string): Promise<string[]>;
+  dismissDuplicate(eventId: string, first: string, second: string, by: string): Promise<void>;
+  /** Joins `gone` into `keep` in one step, all or nothing; it cannot be undone (ADR-012). */
+  consolidateAccounts(keep: string, gone: string, by: string, now: Date): Promise<AccountsJoined>;
+  /** Joins a registration without an account to an account, with its address (ADR-012). */
+  consolidateRegistration(registrationId: string, userId: string, by: string, now: Date): Promise<RegistrationJoined>;
 
   listPendingLinks(eventId: string): Promise<PendingLink[]>;
   findPendingLink(id: string): Promise<(PendingLink & { eventId: string }) | null>;

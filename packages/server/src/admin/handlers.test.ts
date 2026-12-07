@@ -464,9 +464,11 @@ describe('papers list', () => {
         { ...base, id: 's7', number: 7, title: 'Sete', authors: [a(1, 'Só um e-mail', 'unico@x.org', { cpf: '11144477735' }), a(2, 'De antes', 'antes@x.org', {})] },
       );
       const data = (await body(await get(deps, 'submissions', tokens.admin))) as unknown as { sameDocument: unknown[] };
+      // No account holds either document: there is nowhere to keep an address yet.
+      const no = { canKeep: false };
       expect(data.sameDocument).toEqual([
-        { cpf: CPF, passport: null, country: null, lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3] }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2] }] },
-        { cpf: null, passport: 'AB123456', country: 'PT', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1] }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2] }] },
+        { cpf: CPF, passport: null, country: null, userId: null, lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3], ...no }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2], ...no }] },
+        { cpf: null, passport: 'AB123456', country: 'PT', userId: null, lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1], ...no }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2], ...no }] },
       ]);
       // It is made of documents: an organiser is not sent it at all.
       expect(await body(await get(deps, 'submissions', tokens.organiser))).not.toHaveProperty('sameDocument');
@@ -481,10 +483,13 @@ describe('papers list', () => {
         { id: 'u-fora', email: 'fora@y.org', fullName: 'Sem trabalho', passport: 'ZZ999999', country: 'AR' },
       );
       const withAccounts = (await body(await get(deps, 'submissions', tokens.admin))) as unknown as { sameDocument: unknown[] };
+      // The group says which account that is, and which addresses can be kept in it (#377):
+      // the ones with no account of their own.
+      const yes = { canKeep: true };
       expect(withAccounts.sameDocument).toEqual([
-        { cpf: CPF, passport: null, country: null, lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3] }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2] }] },
-        { cpf: null, passport: 'AB123456', country: 'PT', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1] }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2] }, { email: 'joana.conta@uc.pt', fullName: 'Joana Conta', papers: [] }] },
-        { cpf: '11144477735', passport: null, country: null, lines: [{ email: 'unico@x.org', fullName: 'Só um e-mail', papers: [6, 7] }, { email: 'unico.conta@y.org', fullName: 'Conta do Único', papers: [] }] },
+        { cpf: CPF, passport: null, country: null, userId: 'u-ana', lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3], ...no }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2], ...yes }] },
+        { cpf: null, passport: 'AB123456', country: 'PT', userId: 'u-joana', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1], ...yes }, { email: 'joana.s@gmail.com', fullName: 'Joana S.', papers: [2], ...yes }, { email: 'joana.conta@uc.pt', fullName: 'Joana Conta', papers: [], ...no }] },
+        { cpf: '11144477735', passport: null, country: null, userId: 'u-unico', lines: [{ email: 'unico@x.org', fullName: 'Só um e-mail', papers: [6, 7], ...yes }, { email: 'unico.conta@y.org', fullName: 'Conta do Único', papers: [], ...no }] },
       ]);
       expect(await body(await get(deps, 'submissions', tokens.organiser))).not.toHaveProperty('sameDocument');
     });
@@ -1928,6 +1933,317 @@ describe('the owner changes what nobody else does: e-mail, CPF and password (#27
     expect(auth.emails).toEqual([]);
     expect(store.users.find((u) => u.id === NOBODY.id)).toMatchObject({ email: NOBODY.email });
     expect(store.users.find((u) => u.id === NOBODY.id)!.cpf ?? null).toBeNull();
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('a person has more than one e-mail (ADR-011, #377)', () => {
+  const CPF = '52998224725';
+  const base = { eventId: EVENT.id, modality: 'ARTIGO', areaRef: 'a1', status: 'SUBMITTED', fileName: 'a.pdf', filePages: 13, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), deletedAt: null, deletedReason: null, reviewers: [] };
+  const a = (position: number, fullName: string, email: string, cpf: string | null = null) => ({ position, fullName, email, cpf, passport: null, country: null });
+  const ANA = { id: 'u-ana', email: 'ana.reis@gmail.com', fullName: 'Ana Reis', cpf: CPF };
+  const SECOND = 'ana@ufrn.br';
+  /** Ana's account under the personal address; paper 1 lists her under the university one, paper 2 under the account's. */
+  const start = () => {
+    const ctx = setup();
+    ctx.store.users.push({ ...ANA });
+    ctx.store.submissions.push(
+      { ...base, id: 's1', number: 1, title: 'Um', authors: [a(1, 'Líder', 'lider@x.org', '11144477735'), a(2, 'Ana Reis', SECOND, CPF)] },
+      { ...base, id: 's2', number: 2, title: 'Dois', authors: [a(1, 'Outro', 'outro@x.org', '39053344705'), a(2, 'Ana R.', ANA.email, CPF)] },
+    );
+    return ctx;
+  };
+  type Group = { userId: string | null; lines: { email: string; papers: number[]; canKeep: boolean }[] };
+  const notice = async (deps: AdminDeps, token: string) => ((await body(await get(deps, 'submissions', token))) as unknown as { sameDocument: Group[] }).sameDocument;
+  const accountOf = async (deps: AdminDeps, token: string, id: string) =>
+    ((await body(await get(deps, 'members', token))).accounts as { userId: string; email: string; otherEmails: string[] }[]).find((x) => x.userId === id)!;
+
+  it('keeps the address in the account, and the notice is gone', async () => {
+    const { deps, tokens, store, sent } = start();
+    expect(await notice(deps, tokens.admin)).toMatchObject([{ userId: ANA.id, lines: [{ email: SECOND, papers: [1], canKeep: true }, { email: ANA.email, papers: [2], canKeep: false }] }]);
+    const response = await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: ' Ana@UFRN.br ' });
+    expect(await body(response)).toEqual({ ok: true, changed: true });
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails).toEqual([SECOND]);
+    expect(await notice(deps, tokens.admin)).toEqual([]);
+    expect(await accountOf(deps, tokens.admin, ANA.id)).toMatchObject({ email: ANA.email, otherEmails: [SECOND] });
+    // Written down, and the person is told at the address they log in with.
+    expect(store.audits.at(-1)).toMatchObject({ action: 'account.email_add', entityId: ANA.id, meta: { email: ANA.email, added: SECOND } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: ANA.email });
+    expect(sent[0]!.text).toContain(SECOND);
+  });
+
+  it('asked twice, the second time changes nothing and writes nothing', async () => {
+    const { deps, tokens, store, sent } = start();
+    await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: SECOND });
+    const audits = store.audits.length;
+    expect(await body(await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: SECOND }))).toEqual({ ok: true, changed: false });
+    expect(await body(await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: ANA.email }))).toEqual({ ok: true, changed: false });
+    expect(store.audits).toHaveLength(audits);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('a registration with the account\'s document is enough to keep its address', async () => {
+    const { deps, tokens, store } = setup();
+    store.users.push({ ...ANA });
+    store.seed({ email: 'ana.inscricao@x.org', cpf: CPF });
+    expect((await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: 'ana.inscricao@x.org' })).status).toBe(200);
+  });
+
+  it.each([
+    ['an address nothing in the edition ties to the person', 'qualquer@x.org', 409, 'email_not_same_person'],
+    ['an address listed with another document', 'lider@x.org', 409, 'email_not_same_person'],
+    ['an address that is someone\'s login', NOBODY.email, 409, 'email_in_use'],
+    ['something that is not an address', 'ana-ufrn', 400, 'invalid_email'],
+  ])('refuses %s', async (_what, email, status, error) => {
+    const { deps, tokens, store, sent } = start();
+    const response = await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email });
+    expect(response.status).toBe(status);
+    expect(await body(response)).toEqual({ error });
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails ?? []).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses an address already in another person\'s list, and an account without a document', async () => {
+    const { deps, tokens, store } = start();
+    store.users.push({ id: 'u-outra', email: 'outra@y.org', fullName: 'Outra', otherEmails: [SECOND] });
+    expect(await body(await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: SECOND }))).toEqual({ error: 'email_in_use' });
+    // Nobody's document matches "no document": an account that never said who it is keeps nothing.
+    store.submissions.push({ ...base, id: 's3', number: 3, title: 'Três', authors: [a(1, 'Sem documento', 'sem@x.org')] });
+    expect(await body(await post(deps, 'account-email-add', tokens.admin, { userId: NOBODY.id, email: 'sem@x.org' }))).toEqual({ error: 'email_not_same_person' });
+  });
+
+  it('refuses an address that shares a paper with one the person already has: she would be in it twice', async () => {
+    const { deps, tokens, store } = start();
+    store.submissions.push({ ...base, id: 's3', number: 3, title: 'Três', authors: [a(1, 'Ana Reis', ANA.email, CPF), a(2, 'Ana de novo', 'ana.dupla@x.org', CPF)] });
+    expect(await body(await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: 'ana.dupla@x.org' }))).toEqual({ error: 'email_in_paper' });
+  });
+
+  it('is for an administrator on people below them, and for the owner on anyone', async () => {
+    const { deps, tokens, store } = start();
+    const ask = (token: string | undefined, userId = ANA.id) => post(deps, 'account-email-add', token, { userId, email: SECOND });
+    expect((await ask(undefined)).status).toBe(401);
+    expect((await ask(tokens.organiser)).status).toBe(403);
+    // To someone with no role the panel does not exist.
+    expect((await ask(tokens.nobody)).status).toBe(404);
+    expect((await ask(tokens.admin, PLATFORM.id)).status).toBe(403);
+    expect((await ask(tokens.admin, 'not-an-account')).status).toBe(404);
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails ?? []).toEqual([]);
+    expect((await ask(tokens.platform)).status).toBe(200);
+  });
+
+  it('only the owner takes an address off the list; the notice comes back', async () => {
+    const { deps, tokens, store } = start();
+    await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: SECOND });
+    const remove = (token: string, email = SECOND) => post(deps, 'account-email-remove', token, { userId: ANA.id, email });
+    expect(await body(await remove(tokens.admin))).toEqual({ error: 'owner_only' });
+    expect((await remove(tokens.organiser)).status).toBe(403);
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails).toEqual([SECOND]);
+    // Never the address she logs in with, nor one that is not hers.
+    expect(await body(await remove(tokens.platform, ANA.email))).toEqual({ error: 'email_not_found' });
+    expect(await body(await remove(tokens.platform, 'nada@x.org'))).toEqual({ error: 'email_not_found' });
+    expect(await body(await remove(tokens.platform))).toEqual({ ok: true });
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails).toEqual([]);
+    expect(store.audits.at(-1)).toMatchObject({ action: 'account.email_remove', meta: { removed: SECOND } });
+    expect(await notice(deps, tokens.admin)).toHaveLength(1);
+  });
+
+  it('an author listed under a second address is registered when the person is, by another address or by the account', async () => {
+    const { deps, tokens, store } = setup();
+    store.users.push({ id: 'u-bia', email: 'bia@gmail.com', fullName: 'Bia', otherEmails: ['bia@ufcg.edu.br', 'bia@antigo.org'] });
+    store.users.push({ id: 'u-caio', email: 'caio@gmail.com', fullName: 'Caio', otherEmails: ['caio@ufcg.edu.br'] });
+    store.submissions.push(
+      { ...base, id: 's1', number: 1, title: 'Da Bia', authors: [a(1, 'Bia', 'bia@ufcg.edu.br')] },
+      { ...base, id: 's2', number: 2, title: 'Do Caio', authors: [a(1, 'Caio', 'caio@ufcg.edu.br')] },
+      { ...base, id: 's3', number: 3, title: 'De ninguém', authors: [a(1, 'Dani', 'dani@ufcg.edu.br')] },
+    );
+    const paid = { payments: [{ status: 'APPROVED' as const, amountCents: 1, paidAt: null }] };
+    // Bia registered under yet another of her addresses; Caio under an address that is not in
+    // his list, but the registration was joined to his account.
+    store.seed({ email: 'bia@antigo.org', ...paid });
+    store.seed({ email: 'caio@outro.org', userId: 'u-caio', ...paid });
+    for (const who of ['admin', 'organiser'] as const) {
+      const data = await body(await get(deps, 'submissions', tokens[who]));
+      expect(data.submissions.map((s) => [s.title, s.authorRegistered])).toEqual([['Da Bia', true], ['Do Caio', true], ['De ninguém', false]]);
+    }
+  });
+
+  it('a role given to a second address goes to the person\'s account, not to a waiting list', async () => {
+    const { deps, tokens, store } = setup();
+    store.users.push({ ...ANA, otherEmails: [SECOND] });
+    expect((await post(deps, 'member-add', tokens.admin, { email: SECOND, role: 'REVIEWER' })).status).toBe(200);
+    expect(store.members.some((m) => m.userId === ANA.id && m.role === 'REVIEWER')).toBe(true);
+    expect(store.invites).toEqual([]);
+  });
+
+  it('the owner moves the login to an address of the person\'s own list; another person\'s is refused', async () => {
+    const { deps, tokens, store, auth } = setup();
+    store.users.push({ ...ANA, otherEmails: [SECOND] }, { id: 'u-outra', email: 'outra@y.org', fullName: 'Outra', otherEmails: ['outra@ufrn.br'] });
+    expect(await body(await post(deps, 'account-update', tokens.platform, { userId: ANA.id, email: 'outra@ufrn.br' }))).toEqual({ error: 'email_in_use' });
+    expect(await body(await post(deps, 'account-update', tokens.platform, { userId: ANA.id, email: SECOND }))).toEqual({ ok: true, changed: true });
+    expect(store.users.find((u) => u.id === ANA.id)).toMatchObject({ email: SECOND, otherEmails: [] });
+    expect(auth.emails.at(-1)).toEqual({ userId: ANA.id, email: SECOND });
+  });
+
+  it('a new document on the account reaches the lines under the second address too', async () => {
+    const { deps, tokens, store } = start();
+    await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: SECOND });
+    expect((await post(deps, 'account-update', tokens.platform, { userId: ANA.id, cpf: '12345678909' })).status).toBe(200);
+    expect(store.submissions.find((s) => s.id === 's1')!.authors[1]).toMatchObject({ email: SECOND, cpf: '12345678909' });
+    expect(store.submissions.find((s) => s.id === 's2')!.authors[1]).toMatchObject({ email: ANA.email, cpf: '12345678909' });
+  });
+});
+
+describe('possible duplicates (ADR-012, #370)', () => {
+  const CPF = '52998224725';
+  const paid = { payments: [{ status: 'APPROVED' as const, amountCents: 1, paidAt: null }] };
+  type Side = { key: string; kind: string; email: string; cpf: string | null; registration: string | null; papers: number[]; roles: string[]; canGo: boolean; otherEmails: string[] };
+  type Pair = { reasons: string[]; first: Side; second: Side; canAct: boolean };
+  const list = async (deps: AdminDeps, token: string) => ((await body(await get(deps, 'duplicates', token))) as unknown as { pairs: Pair[] }).pairs;
+  /** Ana has an account under a mistyped address and a paid registration, never joined, under the right one. */
+  const start = () => {
+    const ctx = setup();
+    ctx.store.users.push({ id: 'u-ana', email: 'ana.ries@gmail.com', fullName: 'Ana Reis', cpf: CPF });
+    const registration = ctx.store.seed({ fullName: 'ANA  REIS', email: 'ana.reis@gmail.com', cpf: '11144477735', ...paid });
+    return { ...ctx, registration };
+  };
+
+  it('lists an account and a registration that may be one person, with why and what each side has', async () => {
+    const { deps, tokens, store, registration } = start();
+    const base = { eventId: EVENT.id, modality: 'ARTIGO', areaRef: 'a1', status: 'SUBMITTED', fileName: 'a.pdf', filePages: 13, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), deletedAt: null, deletedReason: null, reviewers: [] };
+    store.submissions.push({ ...base, id: 's1', number: 7, title: 'x', authors: [{ position: 1, fullName: 'Ana', email: 'ana.ries@gmail.com', cpf: CPF, passport: null, country: null }] });
+    store.members.push({ eventId: EVENT.id, userId: 'u-ana', email: 'ana.ries@gmail.com', fullName: 'Ana Reis', role: 'REVIEWER' });
+    const pairs = await list(deps, tokens.admin);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]).toMatchObject({
+      reasons: ['name', 'email'],
+      canAct: true,
+      first: { key: `registration:${registration.id}`, kind: 'registration', email: 'ana.reis@gmail.com', cpf: '11144477735', registration: 'PAID', papers: [], roles: [] },
+      second: { key: 'user:u-ana', kind: 'user', email: 'ana.ries@gmail.com', cpf: CPF, registration: null, papers: [7], roles: ['REVIEWER'], canGo: true },
+    });
+  });
+
+  it('is for administrators and the owner only: an organiser, a reviewer and a stranger are refused', async () => {
+    const { deps, tokens } = start();
+    expect((await get(deps, 'duplicates')).status).toBe(401);
+    expect((await get(deps, 'duplicates', tokens.organiser)).status).toBe(403);
+    expect((await get(deps, 'duplicates', tokens.reviewer)).status).not.toBe(200);
+    expect((await get(deps, 'duplicates', tokens.nobody)).status).toBe(404);
+    for (const action of ['duplicate-dismiss', 'duplicate-consolidate']) {
+      expect((await post(deps, action, tokens.organiser, { first: 'user:a', second: 'user:b', keep: 'user:a', gone: 'user:b' })).status).toBe(403);
+    }
+    expect(await list(deps, tokens.platform)).toHaveLength(1);
+  });
+
+  it('leaves out a registration that already has an account, a removed one, and one under an address of the account', async () => {
+    const { deps, tokens, store, registration } = start();
+    registration.userId = 'someone';
+    store.seed({ fullName: 'Ana Reis', email: 'ana.outra@gmail.com', deletedAt: NOW.toISOString() });
+    store.seed({ fullName: 'Ana Reis', email: 'ana.ries@gmail.com' });
+    expect(await list(deps, tokens.admin)).toEqual([]);
+  });
+
+  it('two accounts: the owner\'s and the viewer\'s own are never the one that goes, and an administrator cannot act on another administrator', async () => {
+    const { deps, tokens, store } = setup();
+    store.users.push({ id: 'u-dono2', email: 'rodrigo.outro@gmail.com', fullName: 'Rodrigo Dono' }, { id: 'u-naj', email: 'najara.outra@gmail.com', fullName: 'Najara Escarião' });
+    const pairs = await list(deps, tokens.admin);
+    const withOwner = pairs.find((p) => [p.first.key, p.second.key].includes(`user:${PLATFORM.id}`))!;
+    expect(withOwner.canAct).toBe(false);
+    expect([withOwner.first, withOwner.second].find((s) => s.key === `user:${PLATFORM.id}`)!.canGo).toBe(false);
+    const own = pairs.find((p) => [p.first.key, p.second.key].includes(`user:${ADMIN.id}`))!;
+    expect(own.canAct).toBe(true);
+    expect([own.first, own.second].find((s) => s.key === `user:${ADMIN.id}`)!.canGo).toBe(false);
+    // The owner may act on both.
+    expect((await list(deps, tokens.platform)).every((p) => p.canAct)).toBe(true);
+  });
+
+  it('"not the same person" takes the pair off the list, whichever side is given first, and is written down', async () => {
+    const { deps, tokens, store, registration } = start();
+    const response = await post(deps, 'duplicate-dismiss', tokens.admin, { first: 'user:u-ana', second: `registration:${registration.id}` });
+    expect(await body(response)).toEqual({ ok: true });
+    expect(store.dismissals).toEqual([{ eventId: EVENT.id, first: `registration:${registration.id}`, second: 'user:u-ana', by: ADMIN.id }]);
+    expect(await list(deps, tokens.admin)).toEqual([]);
+    expect(store.audits.at(-1)).toMatchObject({ action: 'duplicate.dismiss', actorId: ADMIN.id });
+    // Twice is once.
+    await post(deps, 'duplicate-dismiss', tokens.admin, { first: `registration:${registration.id}`, second: 'user:u-ana' });
+    expect(store.dismissals).toHaveLength(1);
+    for (const bad of [{ first: 'user:u-ana', second: 'user:u-ana' }, { first: 'x', second: 'user:u-ana' }, { first: 'user:u-ana' }]) {
+      expect(await body(await post(deps, 'duplicate-dismiss', tokens.admin, bad))).toEqual({ error: 'invalid_pair' });
+    }
+  });
+
+  it('joins the registration to the account: the address is kept, both addresses are told, and it is written down', async () => {
+    const { deps, tokens, store, sent, registration } = start();
+    const response = await post(deps, 'duplicate-consolidate', tokens.admin, { keep: 'user:u-ana', gone: `registration:${registration.id}` });
+    expect(await body(response)).toEqual({ ok: true });
+    expect(registration.userId).toBe('u-ana');
+    expect(store.users.find((u) => u.id === 'u-ana')!.otherEmails).toEqual(['ana.reis@gmail.com']);
+    expect(await list(deps, tokens.admin)).toEqual([]);
+    expect(store.audits.at(-1)).toMatchObject({ action: 'registration.consolidate', entityId: registration.id, meta: { userId: 'u-ana', registrationEmail: 'ana.reis@gmail.com', emailKept: true } });
+    expect(sent.map((m) => m.to).sort()).toEqual(['ana.reis@gmail.com', 'ana.ries@gmail.com']);
+    expect(sent[0]!.text).toContain('Para entrar no site, use ana.ries@gmail.com.');
+  });
+
+  it('refuses a registration that is gone, taken, of another edition, or a second one for the account, and tells nobody', async () => {
+    const { deps, tokens, store, sent, registration } = start();
+    const join = (gone: string) => post(deps, 'duplicate-consolidate', tokens.admin, { keep: 'user:u-ana', gone });
+    const elsewhere = store.seed({ eventId: OTHER_EVENT.id, email: 'ana.reis@gmail.com' });
+    expect(await body(await join('registration:nope'))).toEqual({ error: 'registration_not_found' });
+    expect(await body(await join(`registration:${elsewhere.id}`))).toEqual({ error: 'registration_not_found' });
+    const second = store.seed({ email: 'ana.terceira@gmail.com' });
+    expect((await join(`registration:${registration.id}`)).status).toBe(200);
+    const again = await join(`registration:${registration.id}`);
+    expect(again.status).toBe(409);
+    expect(await body(again)).toEqual({ error: 'registration_taken' });
+    expect(await body(await join(`registration:${second.id}`))).toEqual({ error: 'both_registered' });
+    expect(second.userId).toBeNull();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('joins two accounts: one is left, both addresses are told, and the audit line has no document in the clear', async () => {
+    const { deps, tokens, store, sent } = setup();
+    store.users.push({ id: 'u-a', email: 'ana.ries@gmail.com', fullName: 'Ana Reis', cpf: CPF }, { id: 'u-b', email: 'ana.reis@gmail.com', fullName: 'Ana Reis', cpf: '11144477735' });
+    const registration = store.seed({ email: 'ana.ries@gmail.com', userId: 'u-a', ...paid });
+    const response = await post(deps, 'duplicate-consolidate', tokens.admin, { keep: 'user:u-b', gone: 'user:u-a' });
+    expect(await body(response)).toMatchObject({ ok: true, moved: { registrations: 1 } });
+    expect(store.users.some((u) => u.id === 'u-a')).toBe(false);
+    expect(registration.userId).toBe('u-b');
+    expect(store.users.find((u) => u.id === 'u-b')!.otherEmails).toEqual(['ana.ries@gmail.com']);
+    const line = store.audits.at(-1)!;
+    expect(line).toMatchObject({ action: 'account.consolidate', entityId: 'u-b', meta: { gone: { id: 'u-a', email: 'ana.ries@gmail.com', document: '***.982.247-**' }, moved: { registrations: 1 } } });
+    expect(JSON.stringify(line)).not.toContain(CPF);
+    expect(sent.map((m) => m.to).sort()).toEqual(['ana.reis@gmail.com', 'ana.ries@gmail.com']);
+    expect(sent[0]!.text).toContain('Para entrar no site, use ana.reis@gmail.com.');
+    expect(await list(deps, tokens.admin)).toEqual([]);
+  });
+
+  it('refuses what cannot be joined, and changes nothing', async () => {
+    const { deps, tokens, store, sent } = setup();
+    store.users.push({ id: 'u-a', email: 'ana.ries@gmail.com', fullName: 'Ana Reis' }, { id: 'u-b', email: 'ana.reis@gmail.com', fullName: 'Ana Reis' });
+    store.seed({ email: 'ana.ries@gmail.com', userId: 'u-a' });
+    store.seed({ email: 'ana.reis@gmail.com', userId: 'u-b' });
+    const join = (token: string, keep: string, gone: string) => post(deps, 'duplicate-consolidate', token, { keep, gone });
+    const users = store.users.length;
+    const cases: [string, string, string, number, string][] = [
+      [tokens.admin, 'user:u-b', 'user:u-a', 409, 'both_registered'],
+      [tokens.admin, 'user:u-b', 'user:u-b', 400, 'invalid_pair'],
+      [tokens.admin, 'registration:x', 'user:u-a', 400, 'invalid_pair'],
+      [tokens.admin, 'user:u-b', 'user:nobody-there', 404, 'account_not_found'],
+      [tokens.admin, 'user:nobody-there', 'user:u-a', 404, 'account_not_found'],
+      // An administrator does not remove their own account, nor act on the owner's.
+      [tokens.admin, 'user:u-b', `user:${ADMIN.id}`, 409, 'cannot_remove_self'],
+      [tokens.admin, `user:${PLATFORM.id}`, 'user:u-a', 403, 'owner_only'],
+      [tokens.admin, 'user:u-b', `user:${PLATFORM.id}`, 403, 'owner_only'],
+      // Not even the owner removes the owner's account.
+      [tokens.platform, 'user:u-b', `user:${PLATFORM.id}`, 409, 'cannot_remove_self'],
+    ];
+    for (const [token, keep, gone, status, error] of cases) {
+      const response = await join(token, keep, gone);
+      expect([keep, gone, response.status]).toEqual([keep, gone, status]);
+      expect(await body(response)).toEqual({ error });
+    }
+    expect(store.users).toHaveLength(users);
+    expect(store.consolidations).toEqual([]);
     expect(sent).toEqual([]);
   });
 });

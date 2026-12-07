@@ -225,6 +225,20 @@ export class SupabaseAccountStore implements AccountStore {
     return linked;
   }
 
+  async listEmails(userId: string): Promise<string[]> {
+    const rows = await this.request<{ email: string; is_primary: boolean }[]>(
+      `user_emails?user_id=eq.${q(userId)}&or=(is_primary.is.true,confirmed_at.not.is.null)&select=email,is_primary&order=is_primary.desc,created_at.asc`,
+    );
+    return rows.map((r) => r.email);
+  }
+
+  async findSecondaryEmailOwner(email: string): Promise<string | null> {
+    const rows = await this.request<{ user_id: string }[]>(
+      `user_emails?email=eq.${q(email.toLowerCase())}&is_primary=is.false&confirmed_at=not.is.null&select=user_id&limit=1`,
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
   async listRegistrations(userId: string): Promise<OwnRegistration[]> {
     const rows = await this.request<
       {

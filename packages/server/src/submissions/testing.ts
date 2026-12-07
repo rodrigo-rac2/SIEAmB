@@ -74,9 +74,9 @@ export class FakeSubmissionStore implements SubmissionStore {
   organisers: Organiser[] = [];
   /** The accounts, each with the document that says who the person is. */
   users: AccountRef[] = [
-    { id: MAIN.id, email: MAIN.email, document: cpfOnly(MAIN_CPF) },
-    { id: OTHER.id, email: OTHER.email, document: cpfOnly(OTHER_CPF) },
-    { id: ORGANISER.id, email: ORGANISER.email, document: cpfOnly(ORGANISER_CPF) },
+    { id: MAIN.id, email: MAIN.email, emails: [MAIN.email], document: cpfOnly(MAIN_CPF) },
+    { id: OTHER.id, email: OTHER.email, emails: [OTHER.email], document: cpfOnly(OTHER_CPF) },
+    { id: ORGANISER.id, email: ORGANISER.email, emails: [ORGANISER.email], document: cpfOnly(ORGANISER_CPF) },
   ];
   /** Every call that wrote a paper, with the people it was checked for. */
   saves: { id: string | null; check: LimitCheck }[] = [];
@@ -164,7 +164,7 @@ export class FakeSubmissionStore implements SubmissionStore {
     return this.organisers.some((o) => o.userId === userId) && !this.notAdmins.has(userId);
   }
   async findAccountsByEmail(emails: string[]) {
-    return this.users.filter((u) => emails.includes(u.email));
+    return this.users.filter((u) => u.emails.some((e) => emails.includes(e)));
   }
   async findAccountsByDocument(documents: PersonDocument[]) {
     return this.users.filter((u) =>
@@ -176,8 +176,8 @@ export class FakeSubmissionStore implements SubmissionStore {
     );
   }
   /** An account, with or without a document, for tests about who a person is. */
-  addUser(user: AuthUser, document: PersonDocument = NO_DOCUMENT): AccountRef {
-    const account = { id: user.id, email: user.email, document };
+  addUser(user: AuthUser, document: PersonDocument = NO_DOCUMENT, otherEmails: string[] = []): AccountRef {
+    const account = { id: user.id, email: user.email, emails: [user.email, ...otherEmails], document };
     this.users = [...this.users.filter((u) => u.id !== user.id), account];
     return account;
   }
