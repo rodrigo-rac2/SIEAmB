@@ -2,6 +2,14 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-07, afternoon — adding an e-mail, lighter CI, Vercel Pro, second release
+
+- Rodrigo asked for two fixes: the panel's edit form shows every e-mail of the account (#435), and Meus dados lets the person add an e-mail (#437). Both built, tried on the preview and released the same day.
+- Vercel warned that the free team was close to the month's limits. Rodrigo decided: pay for Pro, run only smoke tests on one browser per pull request and the whole suite once a day (#439), and measure usage week after week. He signed Pro; #168 closed.
+- **Release** (pull request #441, `3dfe369`): backup, one-line migration rehearsed and applied before the merge, production checked after. Issues #425, #435, #437 and #439 closed by the merge.
+- The certificates subproject went into the backlog after a look at what scientific events issue in Brazil and abroad: #427 and its parts #428 to #434.
+- This page and STATUS.md were updated through #442.
+
 ## 2026-12-07 — Meus dados, a second e-mail confirmed later, release to production
 
 - **Meus dados** (#369, pull request #421) was built overnight while Rodrigo was away and merged on his word in the morning, with the docs of the night before (#419, pull request #420).
