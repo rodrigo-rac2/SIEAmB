@@ -2,6 +2,12 @@
 
 Plataforma web do **SIEAmB**, evento científico promovido pela UFCG (Programa de Pós-Graduação em Engenharia e Gestão de Recursos Naturais). Este repositório contém o site do evento, com suporte a múltiplas edições e múltiplos idiomas.
 
+**Produção:** [![CI](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/ci.yml) [![Testes rápidos em produção](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/e2e-preview.yml/badge.svg?branch=main&event=push)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/e2e-preview.yml) [![Pagamentos e e-mails em segundo plano](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/email-sweep.yml/badge.svg)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/email-sweep.yml)
+
+**Dev:** [![Testes diários em todos os navegadores](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/e2e-nightly.yml/badge.svg)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/e2e-nightly.yml)
+
+**Banco de dados:** [![Backup](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/db-backup.yml/badge.svg)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/db-backup.yml) [![Vigia](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/db-watchdog.yml/badge.svg)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/db-watchdog.yml) [![Keep-alive](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/db-keepalive.yml/badge.svg)](https://github.com/rodrigo-rac2/SIEAmB/actions/workflows/db-keepalive.yml)
+
 🌐 **Site no ar:** https://sieamb.org · ambiente de desenvolvimento: https://dev.sieamb.org
 
 🗂️ **Backlog:** [GitHub Issues](https://github.com/rodrigo-rac2/SIEAmB/issues) organizadas por [milestones](https://github.com/rodrigo-rac2/SIEAmB/milestones) (ver [Backlog e processo](#backlog-e-processo))
