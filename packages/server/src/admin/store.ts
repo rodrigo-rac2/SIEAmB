@@ -110,6 +110,30 @@ export interface AccountPatch {
 }
 
 /** The new e-mail, CPF or passport already belongs to another account. */
+/** Why a join of two accounts, or of a registration to an account, was refused with nothing written (ADR-012). */
+export type ConsolidationRefusal =
+  | 'same_account'
+  | 'account_not_found'
+  | 'owner_account'
+  | 'both_registered'
+  | 'share_a_paper'
+  | 'reviews_own_paper'
+  | 'registration_not_found'
+  | 'registration_taken';
+
+export type AccountsJoined =
+  | {
+      ok: true;
+      /** The account that went away, as it was. */
+      gone: { id: string; email: string; fullName: string; cpf: string | null; passport: string | null; country: string | null; confirmed: boolean };
+      /** Its addresses, now in the list of the account that stays; `counts` is false for one that was never confirmed. */
+      emails: { email: string; counts: boolean }[];
+      moved: Record<string, number>;
+    }
+  | { refused: ConsolidationRefusal };
+
+export type RegistrationJoined = { ok: true; email: string; emailKept: boolean } | { refused: ConsolidationRefusal };
+
 export class AccountConflictError extends Error {
   constructor() {
     super('account_conflict');
@@ -215,6 +239,14 @@ export interface AdminStore {
   removeMember(eventId: string, userId: string, role: MemberRole): Promise<void>;
   addInvite(eventId: string, email: string, role: MemberRole, by: string): Promise<void>;
   removeInvite(eventId: string, email: string, role: MemberRole): Promise<void>;
+
+  /** Pairs someone said are not the same person, as `first|second` (ADR-012). */
+  listDismissals(eventId: string): Promise<string[]>;
+  dismissDuplicate(eventId: string, first: string, second: string, by: string): Promise<void>;
+  /** Joins `gone` into `keep` in one step, all or nothing; it cannot be undone (ADR-012). */
+  consolidateAccounts(keep: string, gone: string, by: string, now: Date): Promise<AccountsJoined>;
+  /** Joins a registration without an account to an account, with its address (ADR-012). */
+  consolidateRegistration(registrationId: string, userId: string, by: string, now: Date): Promise<RegistrationJoined>;
 
   listPendingLinks(eventId: string): Promise<PendingLink[]>;
   findPendingLink(id: string): Promise<(PendingLink & { eventId: string }) | null>;

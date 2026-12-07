@@ -579,7 +579,8 @@
       "papers": "Trabalhos",
       "people": "Pessoas e papéis",
       "requests": "Pedidos",
-      "announcements": "Comunicados"
+      "announcements": "Comunicados",
+      "duplicates": "Possíveis duplicados"
     },
     "states": {
       "PAID": "Paga",
@@ -720,6 +721,39 @@
       "approve": "Aprovar",
       "refuse": "Recusar"
     },
+    "duplicates": {
+      "intro": "Contas e inscrições que podem ser da mesma pessoa. Confira antes de reunir: não pode ser desfeito.",
+      "none": "Nenhum possível duplicado.",
+      "kind": {
+        "user": "Conta",
+        "registration": "Inscrição sem conta"
+      },
+      "reason": {
+        "document": "Mesmo documento",
+        "name": "Mesmo nome",
+        "email": "E-mails parecidos"
+      },
+      "noDocument": "Sem documento",
+      "registration": "Inscrição: {{state}}",
+      "noRegistration": "Sem inscrição",
+      "papers": "Trabalhos nº {{numbers}}",
+      "ownerOnly": "Só o dono do site pode reunir estas contas.",
+      "joinRegistration": "Reunir a inscrição à conta",
+      "keep": "Manter {{email}}",
+      "dismiss": "Não é a mesma pessoa",
+      "dismissed": "Par retirado da lista.",
+      "previewTitle": "O que vai acontecer",
+      "previewKeep": "Fica a conta {{email}}.",
+      "previewGone": "A conta {{email}} deixa de existir e não entra mais no site.",
+      "previewRegistration": "A inscrição feita com {{email}} passa para essa conta.",
+      "previewMoves": "Passa para a conta que fica: {{what}}.",
+      "previewEmails": "e-mails {{emails}}",
+      "noUndo": "Não pode ser desfeito.",
+      "sure": "Tem certeza? Não pode ser desfeito.",
+      "continue": "Continuar",
+      "yes": "Sim, reunir",
+      "joined": "Reunido na conta {{email}}. As duas pessoas foram avisadas por e-mail."
+    },
     "errors": {
       "generic": "Algo deu errado. Tente de novo em instantes.",
       "not_logged_in": "Sua sessão terminou. Entre de novo.",
@@ -730,6 +764,12 @@
       "email_in_paper": "Esse e-mail já é o de outro autor de um trabalho em que esta pessoa consta. Corrija o trabalho primeiro.",
       "email_not_same_person": "Nada nesta edição liga esse e-mail ao documento da conta.",
       "email_not_found": "Esse e-mail não está nesta conta.",
+      "invalid_pair": "Par inválido.",
+      "both_registered": "Os dois lados têm inscrição nesta edição. Cancele ou remova uma antes.",
+      "share_a_paper": "Os dois e-mails constam no mesmo trabalho. Corrija o trabalho primeiro.",
+      "reviews_own_paper": "Um lado avalia um trabalho do outro. Retire a avaliação primeiro.",
+      "registration_taken": "Essa inscrição já tem conta.",
+      "owner_account": "A conta do dono do site não pode ser removida.",
       "document_in_use": "Esse documento já está em outra conta.",
       "weak_password": "Senha fraca: use pelo menos 10 caracteres e não use o e-mail da pessoa.",
       "account_not_found": "Conta não encontrada.",

@@ -6,7 +6,7 @@ Plataforma web do **SIEAmB**, evento científico promovido pela UFCG (Programa d
 
 🗂️ **Backlog:** [GitHub Issues](https://github.com/rodrigo-rac2/SIEAmB/issues) organizadas por [milestones](https://github.com/rodrigo-rac2/SIEAmB/milestones) (ver [Backlog e processo](#backlog-e-processo))
 
-🧭 **Decisões técnicas:** [docs/adr/](docs/adr/) (ADR-001 a ADR-011) · o plano original de agosto de 2026, mantido como histórico, está em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+🧭 **Decisões técnicas:** [docs/adr/](docs/adr/) (ADR-001 a ADR-012) · o plano original de agosto de 2026, mantido como histórico, está em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 
 📌 **Status atual e histórico:** [.claude/context/STATUS.md](.claude/context/STATUS.md) e [.claude/context/HISTORY.md](.claude/context/HISTORY.md)
 
@@ -83,7 +83,7 @@ SIEAmB/
 │   ├── payments/            #   pedidos, status, webhook do Mercado Pago, job em segundo plano
 │   └── registrations/       #   aviso de inscrição recebida
 ├── docs/
-│   ├── adr/                 # Decisões técnicas (001 a 011): leia antes de mudar como algo funciona
+│   ├── adr/                 # Decisões técnicas (001 a 012): leia antes de mudar como algo funciona
 │   ├── db-backups.md        # Como o backup é feito e como restaurar
 │   └── IMPLEMENTATION_PLAN.md   # Plano de agosto de 2026, mantido como histórico
 ├── packages/

@@ -147,6 +147,12 @@ const KNOWN_ERRORS = [
   'email_in_paper',
   'email_not_same_person',
   'email_not_found',
+  'invalid_pair',
+  'both_registered',
+  'share_a_paper',
+  'reviews_own_paper',
+  'registration_taken',
+  'owner_account',
   'document_in_use',
   'weak_password',
 ] as const;
@@ -181,6 +187,38 @@ async function request<T>(method: 'GET' | 'POST', action: string, token: string,
 export const fetchPanelRegistrations = (token: string, slug: string) => request<PanelRegistrations>('GET', 'registrations', token, slug);
 export const fetchPanelPapers = (token: string, slug: string) => request<PanelPapers>('GET', 'submissions', token, slug);
 export const fetchPanelMembers = (token: string, slug: string) => request<PanelMembers>('GET', 'members', token, slug);
+/** One side of a possible duplicate: an account, or a registration that no account has (ADR-012). */
+export interface DuplicateSide {
+  /** `user:<id>` or `registration:<id>`. */
+  key: string;
+  kind: 'user' | 'registration';
+  fullName: string;
+  email: string;
+  otherEmails: string[];
+  cpf: string | null;
+  passport: string | null;
+  country: string | null;
+  registration: PanelState | null;
+  papers: number[];
+  roles: MemberRole[];
+  unconfirmed: boolean;
+  /** Whether this side may be the one that goes away: never the owner's account or the viewer's own. */
+  canGo: boolean;
+}
+export interface DuplicatePair {
+  reasons: ('document' | 'name' | 'email')[];
+  first: DuplicateSide;
+  second: DuplicateSide;
+  /** Whether the viewer may join them: an administrator does not act on another administrator or on the owner. */
+  canAct: boolean;
+}
+export const fetchDuplicates = (token: string, slug: string) => request<{ pairs: DuplicatePair[] }>('GET', 'duplicates', token, slug);
+export const dismissDuplicate = (token: string, slug: string, first: string, second: string) =>
+  request<{ ok: true }>('POST', 'duplicate-dismiss', token, slug, { first, second });
+/** Joins `gone` (an account or a registration) into the account `keep`. It cannot be undone. */
+export const consolidateDuplicate = (token: string, slug: string, keep: string, gone: string) =>
+  request<{ ok: true }>('POST', 'duplicate-consolidate', token, slug, { keep, gone });
+
 export const fetchPanelRequests = (token: string, slug: string) => request<{ requests: PanelRequest[] }>('GET', 'link-requests', token, slug);
 
 export const createPanelRegistration = (token: string, slug: string, input: Record<string, unknown>) =>
