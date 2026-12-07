@@ -1432,17 +1432,18 @@ describe('registration and papers side by side, and reminders (#225)', () => {
     stubApi(
       answer([
         { cpf: '52998224725', passport: null, country: null, lines: [{ email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [1, 3] }, { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [2] }] },
-        { cpf: null, passport: 'AB123456', country: 'PT', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1] }, { email: 'j@gmail.com', fullName: 'Joana S.', papers: [2] }, { email: 'joana.conta@uc.pt', fullName: 'Joana Conta', papers: [] }] },
+        { cpf: null, passport: 'AB123456', country: 'PT', lines: [{ email: 'joana@uc.pt', fullName: 'Joana', papers: [1] }, { email: 'j@gmail.com', fullName: 'Joana S.', papers: [2] }, { email: 'joana.conta@uc.pt', fullName: 'Joana Conta', papers: [], account: true }] },
       ]),
     );
     const first = mount('/2027/painel/trabalhos', <PanelPage tab="papers" />);
     const notice = await screen.findByTestId('same-document');
     expect(within(notice).getByRole('heading', { name: 'Mesma pessoa com mais de um e-mail' })).toBeInTheDocument();
-    expect(within(notice).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'CPF 529.982.247-25: Ana Reis (ana@ufrn.br, nº 1, 3); Ana R. (ana.reis@gmail.com, nº 2)',
-      // The account that holds the document under another address has no paper to name (#357).
-      'AB123456 (PT): Joana (joana@uc.pt, nº 1); Joana S. (j@gmail.com, nº 2); Joana Conta (joana.conta@uc.pt, conta)',
-    ]);
+    const people = within(notice).getAllByTestId('same-person');
+    expect(people.map((p) => within(p).getByRole('heading').textContent)).toEqual(['Ana ReisCPF 529.982.247-25', 'Joana ContaAB123456 (PT)']);
+    // One row per address: whose it is and the papers that list it.
+    expect(within(people[0]!).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['ana@ufrn.brSem conta · Trabalhos nº 1, 3', 'ana.reis@gmail.comSem conta · Trabalho nº 2']);
+    // The account's address comes first, with no paper to name (#357).
+    expect(within(people[1]!).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['joana.conta@uc.ptE-mail da conta', 'joana@uc.ptSem conta · Trabalho nº 1', 'j@gmail.comSem conta · Trabalho nº 2']);
     first.unmount();
     stubApi(answer([]));
     const second = mount('/2027/painel/trabalhos', <PanelPage tab="papers" />);
@@ -1465,7 +1466,7 @@ describe('registration and papers side by side, and reminders (#225)', () => {
         userId: 'u-ana',
         lines: [
           { email: 'ana@ufrn.br', fullName: 'Ana Reis', papers: [2], canKeep: true },
-          { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [6], canKeep: false },
+          { email: 'ana.reis@gmail.com', fullName: 'Ana R.', papers: [6], canKeep: false, account: true },
         ],
       },
       // No account holds this document: there is nowhere to keep an address.
@@ -1480,6 +1481,8 @@ describe('registration and papers side by side, and reminders (#225)', () => {
     const notice = await screen.findByTestId('same-document');
     // Offered for the address without an account only.
     expect(within(notice).getAllByRole('button')).toHaveLength(1);
+    const rows = within(within(notice).getAllByTestId('same-person')[0]!).getAllByRole('listitem');
+    expect(rows.map((li) => li.textContent)).toEqual(['ana.reis@gmail.comE-mail da conta · Trabalho nº 6', 'ana@ufrn.brSem conta · Trabalho nº 2Guardar na conta']);
     await userEvent.click(within(notice).getByRole('button', { name: 'Guardar ana@ufrn.br na conta' }));
     expect(notice).toHaveTextContent('Guardar ana@ufrn.br na conta desta pessoa?');
     await userEvent.click(within(notice).getByRole('button', { name: 'Cancelar' }));
@@ -1498,7 +1501,7 @@ describe('registration and papers side by side, and reminders (#225)', () => {
           role: 'ADMIN',
           counts: { total: 0, withdrawn: 0 },
           submissions: [],
-          sameDocument: [{ cpf: '52998224725', passport: null, country: null, userId: 'u-ana', lines: [{ email: 'ana@ufrn.br', fullName: 'Ana', papers: [2], canKeep: true }, { email: 'ana@gmail.com', fullName: 'Ana', papers: [6], canKeep: false }] }],
+          sameDocument: [{ cpf: '52998224725', passport: null, country: null, userId: 'u-ana', lines: [{ email: 'ana@ufrn.br', fullName: 'Ana', papers: [2], canKeep: true }, { email: 'ana@gmail.com', fullName: 'Ana', papers: [6], canKeep: false, account: true }] }],
         },
       },
       'account-email-add': { status: 409, body: { error: 'email_not_same_person' } },
