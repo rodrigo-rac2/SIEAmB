@@ -360,6 +360,14 @@
       "doneTitle": "Inscrição reunida à conta",
       "doneBody": "A inscrição e o pagamento agora aparecem na conta que fez o pedido."
     },
+    "emailConfirm": {
+      "title": "Confirmar e-mail",
+      "doneTitle": "E-mail confirmado",
+      "alreadyTitle": "Este e-mail já estava confirmado",
+      "doneBody": "Você também pode entrar no site com ele, com a mesma senha.",
+      "expired": "Este link expirou. Peça outro em Meus dados.",
+      "inUse": "Este e-mail já tem uma conta. Fale com a organização."
+    },
     "area": {
       "title": "Minha área",
       "registrationTitle": "Minha inscrição",
@@ -416,7 +424,9 @@
       "cpf_in_use": "CPF já cadastrado com o e-mail {{email}}.",
       "cpf_in_use_plain": "CPF já cadastrado em outra conta.",
       "passport_in_use": "Passaporte já cadastrado com o e-mail {{email}}.",
-      "passport_in_use_plain": "Passaporte já cadastrado em outra conta."
+      "passport_in_use_plain": "Passaporte já cadastrado em outra conta.",
+      "email_in_use": "Este e-mail já tem uma conta. Fale com a organização.",
+      "email_not_found": "Este e-mail não está aguardando confirmação."
     },
     "document": {
       "title": "Documento",
@@ -444,7 +454,11 @@
       "nameUsed": "Nome da conta atualizado.",
       "askOrganisers": "Para corrigir, fale com a organização.",
       "contact": "Contato",
-      "found": "Há uma inscrição com o seu documento, feita com outro e-mail. Confira em Minha área."
+      "found": "Há uma inscrição com o seu documento, feita com outro e-mail. Confira em Minha área.",
+      "unconfirmedEmails": "Aguardando confirmação",
+      "resend": "Reenviar link",
+      "resendFor": "Reenviar link a {{email}}",
+      "resent": "Link enviado a {{email}}. Vale por 24 horas."
     }
   },
   "papers": {
@@ -734,7 +748,9 @@
       "added": "Papel dado. A pessoa foi avisada por e-mail.",
       "invited": "Sem conta ainda. O papel fica guardado e a pessoa foi avisada por e-mail.",
       "waiting": "ainda sem conta",
-      "nobody": "Ninguém com este papel."
+      "nobody": "Ninguém com este papel.",
+      "emailConfirmLink": "Enviar link de confirmação",
+      "emailConfirmLinkFor": "Enviar link de confirmação a {{email}}"
     },
     "requests": {
       "intro": "Pedidos para reunir à conta uma inscrição feita com outro e-mail. Confira com a pessoa antes de aprovar.",

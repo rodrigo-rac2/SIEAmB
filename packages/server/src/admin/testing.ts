@@ -46,7 +46,7 @@ export class FakeAdminStore implements AdminStore {
     { eventId: EVENT.id, userId: REVIEWER.id, email: REVIEWER.email, fullName: 'Avaliador Um', role: 'REVIEWER' },
   ];
   invites: (Invite & { eventId: string })[] = [];
-  users: { id: string; email: string; otherEmails?: string[]; fullName: string; institution?: string | null; cpf?: string | null; passport?: string | null; country?: string; owner?: boolean }[] = [
+  users: { id: string; email: string; otherEmails?: string[]; unconfirmedEmails?: string[]; fullName: string; institution?: string | null; cpf?: string | null; passport?: string | null; country?: string; owner?: boolean }[] = [
     { id: ADMIN.id, email: ADMIN.email, fullName: 'Najara Escarião' },
     { id: ORGANISER.id, email: ORGANISER.email, fullName: 'Viviane Farias' },
     { id: REVIEWER.id, email: REVIEWER.email, fullName: 'Avaliador Um' },
@@ -57,6 +57,7 @@ export class FakeAdminStore implements AdminStore {
     id: u.id,
     email: u.email,
     otherEmails: [...(u.otherEmails ?? [])],
+    unconfirmedEmails: [...(u.unconfirmedEmails ?? [])],
     fullName: u.fullName,
     institution: u.institution ?? null,
     cpf: u.cpf ?? null,
@@ -110,14 +111,17 @@ export class FakeAdminStore implements AdminStore {
     this.members = this.members.filter((m) => m.userId !== gone);
     for (const m of roles) this.members.push({ ...m, userId: keep, email: stays.email, fullName: stays.fullName });
     const emails = [goes.email, ...(goes.otherEmails ?? [])];
-    stays.otherEmails = [...(stays.otherEmails ?? []), ...emails];
+    // The login address of an account that never confirmed it is kept, and claims nothing (ADR-011).
+    const unconfirmed = this.neverConfirmed.has(gone) ? [goes.email] : [];
+    stays.otherEmails = [...(stays.otherEmails ?? []), ...emails.filter((e) => !unconfirmed.includes(e))];
+    stays.unconfirmedEmails = [...(stays.unconfirmedEmails ?? []), ...(goes.unconfirmedEmails ?? []), ...unconfirmed];
     stays.cpf = stays.cpf ?? goes.cpf;
     this.users = this.users.filter((u) => u.id !== gone);
     this.consolidations.push({ keep, gone });
     return {
       ok: true,
-      gone: { id: goes.id, email: goes.email, fullName: goes.fullName, cpf: goes.cpf ?? null, passport: goes.passport ?? null, country: goes.country ?? null, confirmed: true },
-      emails: emails.map((email) => ({ email, counts: true })),
+      gone: { id: goes.id, email: goes.email, fullName: goes.fullName, cpf: goes.cpf ?? null, passport: goes.passport ?? null, country: goes.country ?? null, confirmed: unconfirmed.length === 0 },
+      emails: [...emails.map((email) => ({ email, counts: !unconfirmed.includes(email) })), ...(goes.unconfirmedEmails ?? []).map((email) => ({ email, counts: false }))],
       moved: { papers: 0, registrations, roles: roles.length, reviews: 0, notifications: 0, authorLines: 0 },
     };
   }
@@ -133,16 +137,27 @@ export class FakeAdminStore implements AdminStore {
     if (emailKept) user.otherEmails = [...(user.otherEmails ?? []), registration.email];
     return { ok: true, email: registration.email, emailKept };
   }
+  /** Accounts whose login was never confirmed: joined, their address is kept unconfirmed. */
+  neverConfirmed = new Set<string>();
   private holder = (email: string) => this.users.find((u) => u.email === email || (u.otherEmails ?? []).includes(email));
   async addEmail(userId: string, email: string) {
     if (this.holder(email)) throw new AccountConflictError();
     const user = this.users.find((u) => u.id === userId)!;
+    user.unconfirmedEmails = (user.unconfirmedEmails ?? []).filter((e) => e !== email);
     user.otherEmails = [...(user.otherEmails ?? []), email];
+  }
+  /** The links recorded for unconfirmed addresses (#422). */
+  emailConfirmTokens: { userId: string; email: string; tokenHash: string }[] = [];
+  async setEmailConfirmToken(userId: string, email: string, tokenHash: string) {
+    if (!(this.users.find((u) => u.id === userId)?.unconfirmedEmails ?? []).includes(email)) return false;
+    this.emailConfirmTokens = [...this.emailConfirmTokens.filter((t) => !(t.userId === userId && t.email === email)), { userId, email, tokenHash }];
+    return true;
   }
   async removeEmail(userId: string, email: string) {
     const user = this.users.find((u) => u.id === userId);
-    if (!user || !(user.otherEmails ?? []).includes(email)) return false;
-    user.otherEmails = user.otherEmails!.filter((e) => e !== email);
+    if (!user || ![...(user.otherEmails ?? []), ...(user.unconfirmedEmails ?? [])].includes(email)) return false;
+    user.otherEmails = (user.otherEmails ?? []).filter((e) => e !== email);
+    user.unconfirmedEmails = (user.unconfirmedEmails ?? []).filter((e) => e !== email);
     return true;
   }
   async shareAPaper(emailA: string, emailB: string) {

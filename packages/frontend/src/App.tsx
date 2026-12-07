@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageLayout } from './components/layout/PageLayout';
 import { AuthProvider } from './contexts/AuthContext';
 import { AboutPage } from './pages/AboutPage';
+import { EmailConfirmPage } from './pages/account/EmailConfirmPage';
 import { LinkPage } from './pages/account/LinkPage';
 import { LoginPage } from './pages/account/LoginPage';
 import { MyAreaPage } from './pages/account/MyAreaPage';
@@ -75,6 +76,7 @@ function AppRoutes() {
           <Route path="conta/confirmar" element={<PasswordPage type="signup" />} />
           <Route path="conta/nova-senha" element={<PasswordPage type="recovery" />} />
           <Route path="conta/vincular" element={<LinkPage />} />
+          <Route path="conta/confirmar-email" element={<EmailConfirmPage />} />
           <Route path="minha-area" element={<MyAreaPage />} />
           <Route path="meus-dados" element={<MyDataPage />} />
           <Route path="notificacoes" element={<NotificationsPage />} />

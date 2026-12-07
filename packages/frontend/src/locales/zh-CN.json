@@ -360,6 +360,14 @@
       "doneTitle": "注册已关联到账户",
       "doneBody": "该注册及其付款现在显示在提出申请的账户中。"
     },
+    "emailConfirm": {
+      "title": "确认邮箱",
+      "doneTitle": "邮箱已确认",
+      "alreadyTitle": "此邮箱此前已确认",
+      "doneBody": "您也可以用它登录，密码相同。",
+      "expired": "此链接已过期。请在“我的资料”中重新申请。",
+      "inUse": "此邮箱已有账户。请联系组委会。"
+    },
     "area": {
       "title": "我的主页",
       "registrationTitle": "我的注册",
@@ -416,7 +424,9 @@
       "cpf_in_use": "该 CPF 已用邮箱 {{email}} 注册。",
       "cpf_in_use_plain": "该 CPF 已在另一个账户注册。",
       "passport_in_use": "该护照已用邮箱 {{email}} 注册。",
-      "passport_in_use_plain": "该护照已在另一个账户注册。"
+      "passport_in_use_plain": "该护照已在另一个账户注册。",
+      "email_in_use": "此邮箱已有账户。请联系组委会。",
+      "email_not_found": "此邮箱不在等待确认。"
     },
     "document": {
       "title": "证件",
@@ -444,7 +454,11 @@
       "nameUsed": "账户姓名已更新。",
       "askOrganisers": "如需更正，请联系组委会。",
       "contact": "联系",
-      "found": "有一条使用您证件、以其他邮箱提交的报名。请在“我的主页”中确认。"
+      "found": "有一条使用您证件、以其他邮箱提交的报名。请在“我的主页”中确认。",
+      "unconfirmedEmails": "等待确认",
+      "resend": "重新发送链接",
+      "resendFor": "重新发送链接至 {{email}}",
+      "resent": "链接已发送至 {{email}}，24 小时内有效。"
     }
   },
   "papers": {
@@ -733,7 +747,9 @@
       "added": "角色已授予。已通过邮件通知对方。",
       "invited": "尚无账户。角色已保留，并已通过邮件通知此人。",
       "waiting": "尚无账户",
-      "nobody": "没有人拥有此角色。"
+      "nobody": "没有人拥有此角色。",
+      "emailConfirmLink": "发送确认链接",
+      "emailConfirmLinkFor": "发送确认链接至 {{email}}"
     },
     "requests": {
       "intro": "将用其他邮箱完成的报名并入账户的申请。批准前请与本人核实。",

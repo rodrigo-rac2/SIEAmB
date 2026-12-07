@@ -52,6 +52,8 @@ export interface AccountUser {
   pendingDocument?: { cpf: string | null; passport: string | null; country: string | null } | null;
   /** The other addresses that are the person's (ADR-011). */
   otherEmails?: string[];
+  /** Kept on the account and never confirmed: they claim nothing until their link is used (#422). */
+  unconfirmedEmails?: string[];
   /** What the person is in each edition. */
   roles?: { eventSlug: string; role: string }[];
 }
@@ -138,6 +140,8 @@ const KNOWN_ERRORS = [
   'link_not_found',
   'link_expired',
   'cannot_link',
+  'email_in_use',
+  'email_not_found',
 ] as const;
 
 export type AccountErrorCode = (typeof KNOWN_ERRORS)[number] | 'generic';
@@ -256,6 +260,14 @@ export const requestRegistrationLink = (
 
 export const confirmRegistrationLink = (linkToken: string): Promise<unknown> =>
   request('POST', 'link-confirm', { body: { token: linkToken } });
+
+/** Asks for the link that confirms an address kept on the account (#422). */
+export const requestEmailConfirm = (token: string, email: string, eventSlug: string, locale: string): Promise<unknown> =>
+  request('POST', 'email-confirm-request', { token, body: { email, eventSlug, locale } });
+
+/** Uses that link; `already` when it had been used before. */
+export const confirmAccountEmail = (linkToken: string, eventSlug: string, locale: string): Promise<{ ok: true; already?: boolean }> =>
+  request('POST', 'email-confirm', { body: { token: linkToken, eventSlug, locale } });
 
 export interface SiteNotification {
   id: string;

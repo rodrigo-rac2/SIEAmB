@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -315,5 +315,65 @@ test.describe('identity by document @identity', () => {
     await page.getByRole('button', { name: 'Descer autor 1' }).click();
     await page.getByRole('button', { name: 'Enviar trabalho' }).click();
     await expect(page).toHaveURL(new RegExp(`/${EVENT}/meus-trabalhos$`));
+  });
+
+  test('a second e-mail the account never confirmed: asks for the link in Meus dados, confirms with it and logs in with that e-mail (#422)', async ({ page }) => {
+    const email = unique('id-conta');
+    const second = unique('id-segundo');
+    made.push(email);
+    const userId = await createAccount(email, 'Dois Emails E2E');
+    // What a join leaves when the account that went away never confirmed its e-mail.
+    await admin('/rest/v1/user_emails', { method: 'POST', body: JSON.stringify({ user_id: userId, email: second, is_primary: false, source: 'CONSOLIDATED' }) });
+    const line = async () =>
+      (await admin<{ confirmed_at: string | null; confirm_token_hash: string | null; confirm_sent_at: string | null }[]>(
+        `/rest/v1/user_emails?user_id=eq.${userId}&email=eq.${encodeURIComponent(second)}&select=confirmed_at,confirm_token_hash,confirm_sent_at`,
+      ))[0]!;
+
+    // 1. Unconfirmed, the address does not log in.
+    await page.goto(`/${EVENT}/conta/entrar`);
+    await page.getByLabel('E-mail').fill(second);
+    await page.getByLabel('Senha', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/${EVENT}/conta/entrar`));
+
+    // 2. Meus dados lists it as waiting, and the button records a link for it.
+    await logIn(page, email);
+    await page.goto(`/${EVENT}/meus-dados`);
+    const waiting = page.getByTestId('unconfirmed-email');
+    await expect(waiting).toContainText(second);
+    await expect(page.getByTestId('account-extra')).toContainText('Aguardando confirmação');
+    await waiting.getByRole('button', { name: `Reenviar link a ${second}` }).click();
+    await expect(waiting.getByRole('status')).toHaveText(`Link enviado a ${second}. Vale por 24 horas.`);
+    const asked = await line();
+    expect(asked.confirm_token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(asked.confirmed_at).toBeNull();
+
+    // 3. Test addresses are never mailed and only the hash is kept, so the test plants a link of its own.
+    const token = randomBytes(32).toString('base64url');
+    await admin(`/rest/v1/user_emails?user_id=eq.${userId}&email=eq.${encodeURIComponent(second)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ confirm_token_hash: createHash('sha256').update(token).digest('hex'), confirm_sent_at: new Date().toISOString() }),
+    });
+    // The link asked for in step 2 stopped working, and a made-up one never did.
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`/${EVENT}/conta/confirmar-email?t=${randomBytes(32).toString('base64url')}`);
+    await expect(page.getByTestId('email-confirm-error')).toHaveText('Este link não é válido.');
+    expect((await line()).confirmed_at).toBeNull();
+
+    // 4. The link confirms with no session, and says so on a second click.
+    await page.goto(`/${EVENT}/conta/confirmar-email?t=${token}`);
+    await expect(page.getByRole('heading', { name: 'E-mail confirmado' })).toBeVisible();
+    expect((await line()).confirmed_at).not.toBeNull();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Este e-mail já estava confirmado' })).toBeVisible();
+
+    // 5. Now the address logs in, with the account's password, and Meus dados lists it among the e-mails that count.
+    await logIn(page, second);
+    await page.goto(`/${EVENT}/meus-dados`);
+    await expect(page.getByLabel('E-mail')).toHaveValue(email);
+    await expect(page.getByTestId('account-extra')).toContainText(second);
+    await expect(page.getByTestId('unconfirmed-email')).toHaveCount(0);
+    await expect(page.getByTestId('account-extra')).not.toContainText('Aguardando confirmação');
   });
 });

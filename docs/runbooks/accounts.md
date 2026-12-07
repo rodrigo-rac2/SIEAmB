@@ -57,6 +57,7 @@ The panel's "Possíveis duplicados" tab, for Administrador and the owner, lists 
 - **Namesakes:** "Não é a mesma pessoa" takes the pair off the list for the edition.
 - **A wrong join** is repaired by hand from the line in `audit_logs` (`account.consolidate` or `registration.consolidate`), which says what went away and what moved.
 - Both addresses get an e-mail saying the entries were joined and which address logs in.
+- **When the account that goes away never confirmed its e-mail**, that address is kept on the remaining account as not confirmed: it does not log in and brings nothing with it. It gets a confirmation link by itself at the join (valid 24 hours). To send it again: in Pessoas, "Enviar link de confirmação" next to the address marked "E-mail não confirmado" (`account-email-confirm-link`, #422), or the person presses "Reenviar link" in Meus dados. A new link cancels the one before. If the link answers that the e-mail already has an account, someone created one with it in the meantime: look under Possíveis duplicados.
 
 ## A registration under another address than the account
 

@@ -149,3 +149,8 @@
 .account__card > .account__notice {
   margin: var(--space-3) 0;
 }
+
+/* An address waiting for confirmation, with its button (#422). */
+.account__data-email + .account__data-email {
+  margin-top: 0.35rem;
+}

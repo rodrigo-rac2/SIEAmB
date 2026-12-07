@@ -141,6 +141,10 @@ const toAccount = (row: AccountRow): Account => ({
     .filter((e) => !e.is_primary && e.confirmed_at !== null)
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((e) => e.email),
+  unconfirmedEmails: (row.user_emails ?? [])
+    .filter((e) => !e.is_primary && e.confirmed_at === null)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((e) => e.email),
   fullName: row.full_name,
   institution: row.institution,
   cpf: row.cpf,
@@ -382,9 +386,10 @@ export class SupabaseAdminStore implements AdminStore {
 
   async addEmail(userId: string, email: string, by: string, now: Date): Promise<void> {
     try {
-      await this.rest.request<unknown>('user_emails', {
+      // An address the account kept unconfirmed is the same line, now confirmed (#422).
+      await this.rest.request<unknown>('user_emails?on_conflict=user_id,email', {
         method: 'POST',
-        headers: { Prefer: 'return=minimal' },
+        headers: { Prefer: 'return=minimal,resolution=merge-duplicates' },
         body: JSON.stringify({
           user_id: userId,
           email: email.toLowerCase(),
@@ -399,6 +404,14 @@ export class SupabaseAdminStore implements AdminStore {
       if (error instanceof RestError && error.code === UNIQUE_VIOLATION) throw new AccountConflictError();
       throw error;
     }
+  }
+
+  async setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date): Promise<boolean> {
+    const rows = await this.rest.request<{ id: string }[]>(
+      `user_emails?user_id=eq.${q(userId)}&email=eq.${q(email.toLowerCase())}&is_primary=is.false&confirmed_at=is.null&select=id`,
+      { method: 'PATCH', body: JSON.stringify({ confirm_token_hash: tokenHash, confirm_sent_at: now.toISOString() }) },
+    );
+    return rows.length === 1;
   }
 
   async removeEmail(userId: string, email: string): Promise<boolean> {

@@ -88,6 +88,8 @@ export interface Account {
   email: string;
   /** The person's other addresses that count (ADR-011), lower case, oldest first. */
   otherEmails: string[];
+  /** Addresses kept on the account that nobody confirmed: they claim nothing until their link is used (#422). */
+  unconfirmedEmails: string[];
   fullName: string;
   institution: string | null;
   /** Digits only; null for someone who gave none. */
@@ -222,6 +224,8 @@ export interface AdminStore {
    * AccountConflictError when the address already counts for someone.
    */
   addEmail(userId: string, email: string, by: string, now: Date): Promise<void>;
+  /** Records a new confirmation link for an unconfirmed address, in place of the one before (#422). False when the account has no such address. */
+  setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date): Promise<boolean>;
   /** Takes an address off the person's list; never the one they log in with. False when it was not there. */
   removeEmail(userId: string, email: string): Promise<boolean>;
   /**
