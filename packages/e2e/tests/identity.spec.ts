@@ -317,7 +317,7 @@ test.describe('identity by document @identity', () => {
     await expect(page).toHaveURL(new RegExp(`/${EVENT}/meus-trabalhos$`));
   });
 
-  test('a second e-mail the account never confirmed: asks for the link in Meus dados, confirms with it and logs in with that e-mail (#422)', async ({ page }) => {
+  test('a second e-mail the account never confirmed: asks for the link in Meus dados, confirms with it, logs in with that e-mail, then adds and removes another (#422, #437)', async ({ page }) => {
     const email = unique('id-conta');
     const second = unique('id-segundo');
     made.push(email);
@@ -375,5 +375,33 @@ test.describe('identity by document @identity', () => {
     await expect(page.getByTestId('account-extra')).toContainText(second);
     await expect(page.getByTestId('unconfirmed-email')).toHaveCount(0);
     await expect(page.getByTestId('account-extra')).not.toContainText('Aguardando confirmação');
+
+    // 6. The person adds a third address by themselves (#437): it waits, and they can take it off.
+    const third = unique('id-terceiro');
+    const form = page.getByTestId('email-add');
+    await form.getByLabel('Adicionar outro e-mail').fill(third);
+    await form.getByRole('button', { name: 'Adicionar' }).click();
+    await expect(form.getByRole('status')).toHaveText(`Link de confirmação enviado a ${third}. Vale por 24 horas.`);
+    await expect(page.getByTestId('unconfirmed-email')).toContainText(third);
+    const added = await admin<{ confirmed_at: string | null; source: string; confirm_token_hash: string | null }[]>(
+      `/rest/v1/user_emails?user_id=eq.${userId}&email=eq.${encodeURIComponent(third)}&select=confirmed_at,source,confirm_token_hash`,
+    );
+    expect(added).toHaveLength(1);
+    expect(added[0]!.confirmed_at).toBeNull();
+    expect(added[0]!.source).toBe('ADDED_BY_USER');
+    expect(added[0]!.confirm_token_hash).toMatch(/^[0-9a-f]{64}$/);
+    // An address that is someone's login is refused, and the one that counts already is only reported.
+    const taken = unique('id-de-outro');
+    made.push(taken);
+    await createAccount(taken, 'Outra Pessoa E2E');
+    await form.getByLabel('Adicionar outro e-mail').fill(taken);
+    await form.getByRole('button', { name: 'Adicionar' }).click();
+    await expect(form.getByRole('alert')).toHaveText('Este e-mail já tem uma conta. Fale com a organização.');
+    await form.getByLabel('Adicionar outro e-mail').fill(second);
+    await form.getByRole('button', { name: 'Adicionar' }).click();
+    await expect(form.getByRole('status')).toHaveText(`${second} já está na sua conta.`);
+    await page.getByRole('button', { name: `Remover ${third}` }).click();
+    await expect(page.getByTestId('unconfirmed-email')).toHaveCount(0);
+    expect(await admin<unknown[]>(`/rest/v1/user_emails?user_id=eq.${userId}&email=eq.${encodeURIComponent(third)}&select=id`)).toEqual([]);
   });
 });

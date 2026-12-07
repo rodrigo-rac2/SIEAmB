@@ -10,6 +10,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useEvent } from '../../contexts/EventContext';
 import {
   accountErrorText,
+  addOwnEmail,
+  removeOwnEmail,
   requestEmailConfirm,
   fetchAccount,
   saveProfile,
@@ -122,7 +124,7 @@ function RegistrationData({
 }
 
 /** An address kept on the account that was never confirmed, with the button that sends its link again (#422). */
-function UnconfirmedEmail({ email, token, eventSlug }: { email: string; token: string; eventSlug: string }) {
+function UnconfirmedEmail({ email, token, eventSlug, onRemoved }: { email: string; token: string; eventSlug: string; onRemoved: () => Promise<void> }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +134,17 @@ function UnconfirmedEmail({ email, token, eventSlug }: { email: string; token: s
     try {
       await requestEmailConfirm(token, email, eventSlug, i18n.language);
       setState('sent');
+    } catch (err) {
+      setError(accountErrorText(t, err));
+      setState('idle');
+    }
+  };
+  const remove = async () => {
+    setState('sending');
+    setError(null);
+    try {
+      await removeOwnEmail(token, email);
+      await onRemoved();
     } catch (err) {
       setError(accountErrorText(t, err));
       setState('idle');
@@ -148,6 +161,15 @@ function UnconfirmedEmail({ email, token, eventSlug }: { email: string; token: s
         onClick={() => void resend()}
       >
         {state === 'sending' ? t('common.processing') : t('account.data.resend')}
+      </button>{' '}
+      <button
+        className="account__button account__button--quiet"
+        type="button"
+        disabled={state === 'sending'}
+        aria-label={t('account.data.removeFor', { email })}
+        onClick={() => void remove()}
+      >
+        {t('account.data.remove')}
       </button>
       {state === 'sent' && (
         <p className="account__notice account__notice--ok" role="status">
@@ -160,6 +182,61 @@ function UnconfirmedEmail({ email, token, eventSlug }: { email: string; token: s
         </p>
       )}
     </div>
+  );
+}
+
+/** The person adds another e-mail of theirs: it waits in the list until its link is used (#437). */
+function EmailAdd({ token, eventSlug, onAdded }: { token: string; eventSlug: string; onAdded: () => Promise<void> }) {
+  const { t, i18n } = useTranslation();
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    const typed = email.trim();
+    setBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const answer = await addOwnEmail(token, typed, eventSlug, i18n.language);
+      await onAdded();
+      setNotice(t(answer.changed ? 'account.data.added' : 'account.data.alreadyYours', { email: typed }));
+      setEmail('');
+    } catch (err) {
+      setError(accountErrorText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="account__email-add"
+      data-testid="email-add"
+      aria-busy={busy}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <div className="reg-form__field">
+        <label htmlFor="add-own-email">{t('account.data.addEmail')}</label>
+        <input id="add-own-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" />
+      </div>
+      <button className="account__button" type="submit" disabled={busy || !email.trim()}>
+        {busy ? t('common.processing') : t('account.data.add')}
+      </button>
+      <p className="reg-form__hint">{t('account.data.addHint')}</p>
+      {notice && (
+        <p className="account__notice account__notice--ok" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="reg-form__error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -202,6 +279,9 @@ export function MyDataPage() {
     }
   };
 
+  /** The list of e-mails changed: read the account again. */
+  const reload = async () => setAccount(await fetchAccount(accessToken));
+
   const here = account?.registrations.filter((r) => r.eventSlug === event?.slug) ?? [];
   const roles = [...new Set((account?.user.roles ?? []).filter((r) => r.eventSlug === event?.slug).map((r) => r.role))];
   const otherEmails = account?.user.otherEmails ?? [];
@@ -243,7 +323,7 @@ export function MyDataPage() {
                       <dt>{t('account.data.unconfirmedEmails')}</dt>
                       <dd>
                         {unconfirmedEmails.map((email) => (
-                          <UnconfirmedEmail key={email} email={email} token={accessToken} eventSlug={paths.slug} />
+                          <UnconfirmedEmail key={email} email={email} token={accessToken} eventSlug={paths.slug} onRemoved={reload} />
                         ))}
                       </dd>
                     </>
@@ -256,6 +336,8 @@ export function MyDataPage() {
                   )}
                 </dl>
               )}
+
+              <EmailAdd token={accessToken} eventSlug={paths.slug} onAdded={reload} />
 
               <h2 className="account__section">{t('account.data.registrationTitle')}</h2>
               {here.map((r) => (
