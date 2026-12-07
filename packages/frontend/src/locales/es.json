@@ -758,7 +758,15 @@
       "waiting": "todavía sin cuenta",
       "nobody": "Nadie con este rol.",
       "emailConfirmLink": "Enviar enlace de confirmación",
-      "emailConfirmLinkFor": "Enviar enlace de confirmación a {{email}}"
+      "emailConfirmLinkFor": "Enviar enlace de confirmación a {{email}}",
+      "makePrimary": "Hacer principal",
+      "makePrimaryFor": "Hacer {{email}} el principal",
+      "makePrimaryHint": "Guarde para que {{email}} sea el correo de acceso. {{old}} sale de la cuenta.",
+      "addEmail": "Añadir otro correo",
+      "addEmailButton": "Añadir",
+      "addEmailHint": "Vale al instante. Se avisa a la persona en el correo de acceso.",
+      "addEmailDone": "{{email}} añadido a la cuenta.",
+      "addEmailAlready": "{{email}} ya está en la cuenta."
     },
     "requests": {
       "intro": "Solicitudes para unir a la cuenta una inscripción hecha con otro correo. Confirme con la persona antes de aprobar.",

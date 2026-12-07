@@ -41,8 +41,9 @@ Done by hand it is the same five steps in the same order, undoing step 2 if step
 The papers tab shows administrators "Mesma pessoa com mais de um e-mail": one document listed under more than one address. The limits already count them as one, but a paper that lists an address the account does not have stays hidden from the person.
 
 - **The address has no account of its own:** "Guardar na conta" on the notice (`account-email-add`, Administrador or owner). The server accepts it only when a standing paper or a live registration of the edition lists the address with the account's document. The address joins the person's list as confirmed, the audit line is written and the person is told at the address they log in with. The paper shows up for them at once; a registration or a saved role under that address is joined at their next log-in.
-- **Taking an address off the list:** the owner only, "Remover" next to the address in Pessoas (`account-email-remove`). Nothing else is undone: a registration already joined stays joined.
-- **Making an address of the list the login:** the owner changes the e-mail of the account to it, as above. The address left behind is dropped from the list.
+- **The owner adds any address:** Pessoas, "Editar" on the person, "Adicionar outro e-mail" (#447, the same `account-email-add`). No match with the document is asked and no link is sent: it counts at once, and the person is told at the address they log in with. Still refused: an address with an account of its own or in someone else's list (`email_in_use`), and one that is another author of a paper the person is in (`email_in_paper`).
+- **Taking an address off the list:** the owner only, "Remover" next to the address in Pessoas, in the line or in the edit form (`account-email-remove`). Nothing else is undone: a registration already joined stays joined.
+- **Making an address of the list the login:** the owner changes the e-mail of the account to it, as above; "Tornar principal" in the edit form fills the field, and "Salvar" does it. The address left behind is dropped from the list.
 - **The address has an account of its own:** nothing is offered here. That is two accounts of one person: join them in "Possíveis duplicados" (below).
 
 ## Two entries of one person (Possíveis duplicados)

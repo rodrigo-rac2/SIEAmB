@@ -1055,11 +1055,8 @@ describe('people tab', () => {
     expect(calls.find((c) => c.url.endsWith('account-email-remove'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'pessoa@gmail.com' });
   });
 
-  it.each([
-    ['an administrator', false],
-    ['the owner', true],
-  ])('keeps every e-mail of the account in sight while %s edits it (#435)', async (_who, owner) => {
-    const data = members('ADMIN', owner);
+  it('keeps every e-mail of the account in sight while an administrator edits it (#435)', async () => {
+    const data = members('ADMIN', false);
     data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, otherEmails: ['pessoa@gmail.com'], unconfirmedEmails: ['antiga@outlook.com'] } : a));
     stubApi({ members: data });
     panel('people');
@@ -1067,11 +1064,73 @@ describe('people tab', () => {
     await userEvent.click(within(pessoa).getByRole('button', { name: 'Editar os dados de Pessoa Comum' }));
     const lines = within(pessoa).getAllByTestId('edit-other-email');
     expect(lines.map((l) => l.textContent)).toEqual(['Outro e-mail: pessoa@gmail.com', 'Outro e-mail: antiga@outlook.com E-mail não confirmado']);
-    // They are not fields: an address is taken off or confirmed outside the form.
+    // They are not fields, and only the owner changes them (#447).
     expect(within(pessoa).queryByDisplayValue('pessoa@gmail.com')).not.toBeInTheDocument();
+    expect(within(pessoa).queryByTestId('edit-add-email')).not.toBeInTheDocument();
+    expect(within(pessoa).queryByRole('button', { name: 'Remover pessoa@gmail.com' })).not.toBeInTheDocument();
+    expect(within(pessoa).queryByRole('button', { name: 'Tornar pessoa@gmail.com o principal' })).not.toBeInTheDocument();
     await userEvent.click(within(pessoa).getByRole('button', { name: 'Cancelar' }));
     expect(within(pessoa).queryByTestId('edit-other-email')).not.toBeInTheDocument();
     expect(within(pessoa).getByTestId('account-other-email')).toHaveTextContent('pessoa@gmail.com');
+  });
+
+  describe('the owner manages a person\'s e-mails in the edit form (#447)', () => {
+    const open = async (extra: Record<string, unknown> = {}) => {
+      const data = members('ADMIN', true);
+      data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, otherEmails: ['pessoa@gmail.com'], unconfirmedEmails: ['antiga@outlook.com'] } : a));
+      const calls = stubApi({ members: data, ...extra });
+      panel('people');
+      const pessoa = await row('Pessoa Comum');
+      await userEvent.click(within(pessoa).getByRole('button', { name: 'Editar os dados de Pessoa Comum' }));
+      return { calls, pessoa };
+    };
+
+    it('adds an address, by the button and by Enter, without saving the form', async () => {
+      const { calls, pessoa } = await open({ 'account-email-add': { body: { ok: true, changed: true } } });
+      const field = within(pessoa).getByLabelText(/Adicionar outro e-mail/);
+      const add = within(pessoa).getByRole('button', { name: 'Adicionar' });
+      expect(add).toBeDisabled();
+      await userEvent.type(field, ' Nova@UFCG.edu.br ');
+      await userEvent.click(add);
+      expect(await screen.findByRole('status')).toHaveTextContent('nova@ufcg.edu.br adicionado à conta.');
+      expect(calls.find((c) => c.url.endsWith('account-email-add'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'Nova@UFCG.edu.br' });
+      expect(field).toHaveValue('');
+      await userEvent.type(field, 'mais@x.org{Enter}');
+      await waitFor(() => expect(calls.filter((c) => c.url.endsWith('account-email-add'))).toHaveLength(2));
+      expect(calls.some((c) => c.url.endsWith('account-update'))).toBe(false);
+    });
+
+    it('says why an address was refused and keeps what was typed', async () => {
+      const { pessoa } = await open({ 'account-email-add': { status: 409, body: { error: 'email_in_use' } } });
+      const field = within(pessoa).getByLabelText(/Adicionar outro e-mail/);
+      await userEvent.type(field, 'dona@x.org');
+      await userEvent.click(within(pessoa).getByRole('button', { name: 'Adicionar' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Já existe uma conta com esse e-mail.');
+      expect(field).toHaveValue('dona@x.org');
+    });
+
+    it('removes a confirmed or a waiting address after asking', async () => {
+      const { calls, pessoa } = await open({ 'account-email-remove': { body: { ok: true } } });
+      await userEvent.click(within(pessoa).getByRole('button', { name: 'Remover antiga@outlook.com' }));
+      expect(pessoa).toHaveTextContent('Remover antiga@outlook.com desta conta?');
+      expect(calls.some((c) => c.url.endsWith('account-email-remove'))).toBe(false);
+      await userEvent.click(within(pessoa).getByRole('button', { name: 'Sim, remover' }));
+      expect(await screen.findByRole('status')).toHaveTextContent('antiga@outlook.com removido da conta.');
+      expect(calls.find((c) => c.url.endsWith('account-email-remove'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'antiga@outlook.com' });
+    });
+
+    it('makes a confirmed address the login on save, and says the old one leaves', async () => {
+      const { calls, pessoa } = await open({ 'account-update': { body: { ok: true, changed: true } } });
+      // An address that was never confirmed cannot be the login.
+      expect(within(pessoa).queryByRole('button', { name: 'Tornar antiga@outlook.com o principal' })).not.toBeInTheDocument();
+      expect(within(pessoa).queryByTestId('edit-primary-hint')).not.toBeInTheDocument();
+      await userEvent.click(within(pessoa).getByRole('button', { name: 'Tornar pessoa@gmail.com o principal' }));
+      expect(within(pessoa).getByLabelText('E-mail')).toHaveValue('pessoa@gmail.com');
+      expect(within(pessoa).getByTestId('edit-primary-hint').textContent).toMatch(/^Salve para pessoa@gmail\.com virar o e-mail de entrada\. .+ sai da conta\.$/);
+      expect(calls.some((c) => c.url.endsWith('account-update'))).toBe(false);
+      await userEvent.click(within(pessoa).getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(calls.find((c) => c.url.endsWith('account-update'))?.body).toMatchObject({ userId: 'u5', email: 'pessoa@gmail.com' }));
+    });
   });
 
   it('shows no such line in the form of an account with one e-mail (#435)', async () => {

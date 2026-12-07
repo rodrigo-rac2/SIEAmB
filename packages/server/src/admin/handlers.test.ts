@@ -2020,6 +2020,41 @@ describe('a person has more than one e-mail (ADR-011, #377)', () => {
     expect(await body(await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: 'ana.dupla@x.org' }))).toEqual({ error: 'email_in_paper' });
   });
 
+  it('the owner keeps an address nothing ties to the person: it counts at once and she is told (#447)', async () => {
+    const { deps, tokens, store, sent } = start();
+    const response = await post(deps, 'account-email-add', tokens.platform, { userId: ANA.id, email: ' Qualquer@X.org ' });
+    expect(await body(response)).toEqual({ ok: true, changed: true });
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails).toEqual(['qualquer@x.org']);
+    expect(store.audits.at(-1)).toMatchObject({ action: 'account.email_add', entityId: ANA.id, meta: { email: ANA.email, added: 'qualquer@x.org', byOwner: true } });
+    // Told at the login address, without the reason that is not true here.
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: ANA.email });
+    expect(sent[0]!.text).toContain('qualquer@x.org');
+    expect(sent[0]!.text).not.toContain('aparece com o seu documento');
+    // An address the edition does tie to her is not marked as the owner's word.
+    await post(deps, 'account-email-add', tokens.platform, { userId: ANA.id, email: SECOND });
+    expect(store.audits.at(-1)!.meta).toMatchObject({ added: SECOND });
+    expect(store.audits.at(-1)!.meta).not.toHaveProperty('byOwner');
+  });
+
+  it.each([
+    ["someone's login", NOBODY.email, 409, 'email_in_use'],
+    ['something that is not an address', 'ana-ufrn', 400, 'invalid_email'],
+  ])('still refuses %s from the owner (#447)', async (_what, email, status, error) => {
+    const { deps, tokens, store, sent } = start();
+    const response = await post(deps, 'account-email-add', tokens.platform, { userId: ANA.id, email });
+    expect(response.status).toBe(status);
+    expect(await body(response)).toEqual({ error });
+    expect(store.users.find((u) => u.id === ANA.id)!.otherEmails ?? []).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('still refuses the owner an address that would put her twice in a paper (#447)', async () => {
+    const { deps, tokens, store } = start();
+    store.submissions.push({ ...base, id: 's3', number: 3, title: 'Três', authors: [a(1, 'Ana Reis', ANA.email, CPF), a(2, 'Outra pessoa', 'coautora@x.org', '39053344705')] });
+    expect(await body(await post(deps, 'account-email-add', tokens.platform, { userId: ANA.id, email: 'coautora@x.org' }))).toEqual({ error: 'email_in_paper' });
+  });
+
   it('is for an administrator on people below them, and for the owner on anyone', async () => {
     const { deps, tokens, store } = start();
     const ask = (token: string | undefined, userId = ANA.id) => post(deps, 'account-email-add', token, { userId, email: SECOND });
