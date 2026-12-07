@@ -292,7 +292,8 @@ O domínio `sieamb.org` está registrado na Cloudflare (DNS também lá). A conf
 **Workflows em `.github/workflows/`:**
 
 - **`ci.yml`** — roda em todo PR e push em main/develop: job `quality` (ESLint, TypeScript, testes unitários e de integração com Vitest) e job `e2e-smoke` (Playwright contra um build local).
-- **`e2e-preview.yml`** — dispara quando a Vercel termina um deploy (preview do PR, `develop` ou `main`) e roda a suíte Playwright **contra a URL publicada** (`BASE_URL`), inclusive os testes `@deployed` (rewrites de SPA, idioma persistido, fotos servidas, redirecionamento do www). O check `e2e-preview` aparece no PR.
+- **`e2e-preview.yml`** — em cada PR, e no push para a `main` depois de uma liberação, roda só os testes `@smoke` e `@deployed` (rewrites de SPA, idioma persistido, fotos servidas, redirecionamento do www) no Chromium **contra a URL publicada** (`BASE_URL`). O check `e2e-preview` aparece no PR.
+- **`e2e-nightly.yml`** — uma vez por dia (03:10 de Brasília), e à mão em Actions, roda a suíte inteira nos cinco navegadores contra https://dev.sieamb.org. Uma falha abre uma issue. Ficou assim em 2026-12-07 (#439): cada requisição de teste conta no consumo da Vercel, e cinco navegadores a cada push esgotavam a franquia do mês.
 - **`branch-policy.yml`** — o GitHub não restringe a branch de origem de um PR, então este check falha quando um PR para `main` não vem de `develop` ou `hotfix/*`, e quando alguém tenta mergear `main` em `develop`.
 
 - **`db-backup.yml`** — backup semanal cifrado do banco de produção (domingo), e à mão antes de um release. Ver [docs/db-backups.md](docs/db-backups.md).
