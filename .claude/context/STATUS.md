@@ -8,7 +8,18 @@
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
-**Release of 2026-12-07** (pull request #424, `3d94732`):
+**Second release of 2026-12-07** (pull request #441, `3dfe369`):
+
+- **Adding an e-mail in Meus dados** (#437, pull request #438, ADR-011 decision 3): "Adicionar outro e-mail" keeps the address as waiting and sends the confirmation link; it counts once the link is used. Refused when the address already counts for someone else. At most three wait at once, five are added per hour, and the person removes one that still waits.
+- **Panel** (#435, pull request #436): the form that edits a person's data lists every e-mail of the account, confirmed or waiting.
+- **CI** (#439, pull request #440): pull requests, and the push to `main`, run `@smoke` and `@deployed` on Chromium against the deployment. The whole suite on the five browser projects runs once a day against dev (`e2e-nightly.yml`, 06:10 UTC, or by hand) and opens an issue when it fails. Before a release, start it by hand.
+- **Vercel is on Pro since 2026-12-07** (#168 closed): Vercel had warned of 90% of the free CDN requests and 75% of the free Active CPU, where projects are paused. On Pro nothing pauses; usage above the monthly credit is charged. `vercel usage` is read weekly.
+- **Database:** backup `before-email-added-by-user-2026-12-07` taken and restored by the workflow; migration `20261207020000_email_added_by_user` (one more value in `UserEmailSource`) rehearsed, rolled back, then applied before the merge.
+- **Checked after:** `/version.json` at the merge commit; the pages answer; `email-add` and `email-remove` refuse a visitor (401). The form was used on the preview with a test account, later removed.
+- **Backlog:** certificates as a subproject, #427 with parts #428 to #434.
+- **Open:** #411, #418.
+
+**First release of 2026-12-07** (pull request #424, `3d94732`):
 
 - **Meus dados** (#369, pull request #421): `/<edition>/meus-dados` shows the account next to what was typed in the registration of the edition, each line that differs marked. A name spelled differently is taken into the account with one press; another e-mail or document sends the person to the organisers. Minha área points to it and no longer has the form. The lot of the registration is not shown (the server does not give it to the account yet).
 - **A second e-mail confirmed later** (#422, pull request #423, ADR-011 decision 3 amended): an address kept on an account and never confirmed gets a link of the site's own (single use, 24 hours, replaced by the next). Sent by itself at the join of two accounts, from Pessoas ("Enviar link de confirmação") and by the person from Meus dados ("Reenviar link", three an hour). New page `/<edition>/conta/confirmar-email`. The person does not add an address by themselves.
@@ -54,6 +65,7 @@ This table is the one place where the state of each part is kept; the README car
 | Panel: "Possíveis duplicados", joining entries of one person | Live since 2026-12-06 | Live |
 | Meus dados: the account next to the registration | Live since 2026-12-07 | Live |
 | Confirming a second e-mail later (link from the join, the panel and Meus dados) | Live since 2026-12-07 | Live |
+| Adding and removing an e-mail of one's own in Meus dados | Live since 2026-12-07 | Live |
 | Background job on time, every 10 minutes | Yes since 2026-11-19: the database starts it | Yes: the database starts it |
 | Review form, results, blind copy for reviewers, certificates, anais | Not built | Not built |
 
@@ -143,7 +155,7 @@ What it changed:
 - Open, low priority: #341 (panel tabs empty for a moment), #328 (hero buttons shift when the fonts arrive), a refusal on screen stays in Portuguese after switching language (not filed).
 - One real low-value payment and its refund, and sending the pay link to the people who registered before payments existed (#166). The R$ 30 boleto test and the R$ 70 card test are still to be refunded.
 - A boleto paid after its one-day order expires: is it credited? (#167)
-- The Vercel plan: Hobby forbids commercial use and caps functions at 12; we use 8 (#168).
+- The Vercel plan is Pro since 2026-12-07 (#168); we use 8 functions.
 - A Pix key on the Mercado Pago account.
 - To confirm, from the hand-over checklist (#229): the edital's limits counted by place in the author list; a paper with a reviewer locked for its sender; "Retirar" taken from organisers together with "Alterar"; one manual reminder per person per day; registering with a CPF does not copy it to the account (logged in, the form now takes the document from the account, ADR-010); no unsubscribe link in announcements and reminders.
 - When the committee announces the new schedule: change `closesAt` in `submissionRules.json`.
@@ -164,7 +176,7 @@ What it changed:
 
 Full record in `docs/adr/009-runtime-architecture.md`.
 
-- **Vercel** (team `sieamb`, project `sieamb`, Hobby): `main` is production, `develop` is dev, every pull request gets a preview. Eight functions under `api/v1/`, logic and tests in `packages/server`.
+- **Vercel** (team `sieamb`, project `sieamb`, Pro since 2026-12-07): `main` is production, `develop` is dev, every pull request gets a preview. Eight functions under `api/v1/`, logic and tests in `packages/server`.
 - **Supabase**, two free projects in sa-east-1: `sieamb-prod` (ref `lmqprlysncmnozjrmrsb`) and `sieamb-dev` (ref `tasvpjomfncmrpdosqwm`, shared by dev, previews, local work and the automatic tests). Postgres, Auth, Storage. Row-level security on every table.
 - **Migrations**: hand-written SQL in `packages/db/prisma/migrations`, applied with `DIRECT_URL=<session pooler> npm run migrate:deploy -w @sieamb/db`. Check that the address is the database you mean before running it.
 - **Background job**: `POST /api/v1/payments/emails/deliver` with the site's `CRON_SECRET`. The database starts it every 10 minutes (#273), on dev and, since the release of 2026-11-19, on production. `email-sweep.yml` stays as an hourly second line and as the way to start it by hand ("Run workflow").
@@ -178,7 +190,7 @@ Full record in `docs/adr/009-runtime-architecture.md`.
 - Unit and component tests with Vitest: `shared`, `frontend`, `server`, `db` (the last reads the schema and the migration files).
 - Browser tests with Playwright, desktop and phone, against a local build and against every Vercel deployment: public pages, a guard against Portuguese leaking into the other languages, and, on dev and previews only, accounts, papers, the panel and notifications.
 - The browser tests write to `sieamb-dev` with addresses of their own (`e2e+<run>-…@sieamb.org`), are never mailed, and remove what they created in a step that always runs. Sample data for people to look at: `npm run seed:demo -w @sieamb/e2e` (16 registrations and 5 papers under `demo.*@example.com`).
-- Required checks on `develop` and `main`: `quality`, `e2e-smoke`, `e2e-preview`, `branch-policy`.
+- Required checks on `develop` and `main`: `quality`, `e2e-smoke`, `e2e-preview` (smoke tests on Chromium since #439; the whole suite runs daily in `e2e-nightly.yml`), `branch-policy`.
 
 ## Process
 
