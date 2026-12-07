@@ -153,6 +153,8 @@ const KNOWN_ERRORS = [
   'share_a_paper',
   'reviews_own_paper',
   'registration_taken',
+  'not_a_second_registration',
+  'registration_not_unpaid',
   'owner_account',
   'document_in_use',
   'weak_password',
@@ -212,10 +214,18 @@ export interface DuplicatePair {
   second: DuplicateSide;
   /** Whether the viewer may join them: an administrator does not act on another administrator or on the owner. */
   canAct: boolean;
+  /**
+   * What fits the pair (#413): `join`; `keepEmail` when the account already has a registration and
+   * the other one, unpaid, is removed as a duplicate; `manual` when that other one cannot be removed from here.
+   */
+  action?: 'join' | 'keepEmail' | 'manual';
 }
 export const fetchDuplicates = (token: string, slug: string) => request<{ pairs: DuplicatePair[] }>('GET', 'duplicates', token, slug);
 export const dismissDuplicate = (token: string, slug: string, first: string, second: string) =>
   request<{ ok: true }>('POST', 'duplicate-dismiss', token, slug, { first, second });
+/** Removes the unpaid second registration `gone` as a duplicate and keeps its address in the account `keep` (#413). */
+export const keepDuplicateEmail = (token: string, slug: string, keep: string, gone: string) =>
+  request<{ ok: true; emailKept: boolean }>('POST', 'duplicate-keep-email', token, slug, { keep, gone });
 /** Joins `gone` (an account or a registration) into the account `keep`. It cannot be undone. */
 export const consolidateDuplicate = (token: string, slug: string, keep: string, gone: string) =>
   request<{ ok: true }>('POST', 'duplicate-consolidate', token, slug, { keep, gone });

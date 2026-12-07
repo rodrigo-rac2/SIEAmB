@@ -27,6 +27,9 @@ Rodrigo decided on 2026-11-27 that nothing about duplicates is shown to the peop
    - the two sides are in the same paper, or one reviews a paper the other is in: joined, the person would be twice in a paper or would review their own;
    - the account that would go away is the owner's, or the account of whoever is asking;
    - the registration already has an account.
+   The card never offers what would be refused for this reason (#413). When the account already has a registration and the other side is a second registration without an account, that is one person registered twice, and the card offers instead:
+   - **nothing paid for the second one** (no payment approved or on its way, no decision of the organisers on it): "Guardar o e-mail e remover a inscrição não paga". The registration is removed as a duplicate (soft delete, ADR-006: it can be restored, and its pay link and reminders stop) and its address joins the account's list. This one can be undone, so the screen does not say otherwise;
+   - **anything else**: no button, and a line sending the administrator to the registrations tab, where money already received is dealt with by hand.
 8. **Who over whom follows ADR-008, decision 9a**, on both accounts: the owner for anyone, an Administrador for themselves and for people who are neither administrators nor the owner. A pair the viewer may not join is still listed, saying only the owner can.
 9. **Both addresses are told** by e-mail that the entries were joined and which address logs in from now on.
 
@@ -40,5 +43,5 @@ Rodrigo decided on 2026-11-27 that nothing about duplicates is shown to the peop
 ## Built
 
 - Migration `20261206020000_consolidate_accounts` (table of dismissed pairs, the two functions), with its assertions in `packages/db/prisma/checks/`.
-- Server: `duplicates`, `duplicate-dismiss` and `duplicate-consolidate` in the admin function; the matching rules in `packages/server/src/admin/duplicates.ts`.
+- Server: `duplicates`, `duplicate-dismiss`, `duplicate-consolidate` and `duplicate-keep-email` in the admin function; the matching rules in `packages/server/src/admin/duplicates.ts`.
 - Panel: the tab at `/painel/duplicados`, with the count on it.

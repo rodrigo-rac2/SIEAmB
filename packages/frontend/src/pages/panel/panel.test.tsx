@@ -1347,6 +1347,45 @@ describe('possible duplicates tab (#370)', () => {
     expect(within(owners!).getByRole('button', { name: 'Não é a mesma pessoa' })).toBeInTheDocument();
   });
 
+  it('a second unpaid registration: offers to keep the e-mail and remove it, never the join (#413)', async () => {
+    let removed = false;
+    const paidAccount = { ...account, registration: 'PAID' };
+    const unpaid = { ...registration, registration: 'UNPAID' };
+    const calls = stubApi({
+      members: members(),
+      duplicates: () => pairs(removed ? [] : [{ reasons: ['document', 'name'], first: unpaid, second: paidAccount, canAct: true, action: 'keepEmail' }]),
+      'duplicate-keep-email': () => {
+        removed = true;
+        return { body: { ok: true, emailKept: true } };
+      },
+    });
+    panel('duplicates');
+    const card = await screen.findByTestId('duplicate-pair');
+    expect(within(card).getByTestId('duplicate-both')).toHaveTextContent('Os dois lados têm inscrição. A que está sem conta não foi paga.');
+    expect(within(card).queryByRole('button', { name: 'Reunir a inscrição à conta' })).not.toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Guardar o e-mail e remover a inscrição não paga' }));
+    const preview = within(card).getByTestId('duplicate-preview');
+    expect(preview).toHaveTextContent('A inscrição não paga feita com ana.reis@gmail.com é removida como duplicada.');
+    expect(preview).toHaveTextContent('O e-mail ana.reis@gmail.com é guardado na conta.');
+    expect(preview).toHaveTextContent('A inscrição removida pode ser restaurada na aba Inscrições.');
+    expect(preview).not.toHaveTextContent('Não pode ser desfeito');
+    await userEvent.click(within(preview).getByRole('button', { name: 'Continuar' }));
+    expect(calls.some((c) => c.url.endsWith('duplicate-keep-email'))).toBe(false);
+    await userEvent.click(within(preview).getByRole('button', { name: 'Sim, remover' }));
+    expect(await screen.findByTestId('no-duplicates')).toBeInTheDocument();
+    expect(calls.find((c) => c.url.endsWith('duplicate-keep-email'))!.body).toEqual({ eventSlug: '2027', keep: 'user:u1', gone: 'registration:r1' });
+    expect(calls.some((c) => c.url.endsWith('duplicate-consolidate'))).toBe(false);
+    expect(screen.getByRole('status')).toHaveTextContent('Inscrição duplicada removida.');
+  });
+
+  it('two registrations and the loose one paid: no button that joins or removes, only the way out', async () => {
+    stubApi({ members: members(), duplicates: pairs([{ reasons: ['document'], first: registration, second: { ...account, registration: 'PAID' }, canAct: true, action: 'manual' }]) });
+    panel('duplicates');
+    const card = await screen.findByTestId('duplicate-pair');
+    expect(within(card).getByTestId('duplicate-both')).toHaveTextContent('não pode ser removida daqui. Resolva na aba Inscrições.');
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Não é a mesma pessoa']);
+  });
+
   it('"not the same person" takes the pair away, and a refusal from the server is explained', async () => {
     let dismissed = false;
     const one = { reasons: ['name'], first: registration, second: account, canAct: true };

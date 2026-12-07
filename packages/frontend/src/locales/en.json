@@ -754,7 +754,18 @@
       "sure": "Are you sure? It cannot be undone.",
       "continue": "Continue",
       "yes": "Yes, join",
-      "joined": "Joined into the account {{email}}. Both addresses were told by e-mail."
+      "joined": "Joined into the account {{email}}. Both addresses were told by e-mail.",
+      "both": {
+        "keepEmail": "Both sides have a registration. The one without an account was not paid.",
+        "manual": "Both sides have a registration, and the one without an account cannot be removed from here. Handle it in the Registrations tab."
+      },
+      "keepEmail": "Keep the e-mail and remove the unpaid registration",
+      "previewRemoved": "The unpaid registration made with {{email}} is removed as a duplicate. Its reminders and pay link stop.",
+      "previewEmailKept": "The e-mail {{email}} is kept in the account.",
+      "canRestore": "The removed registration can be restored in the Registrations tab.",
+      "sureRemove": "Are you sure?",
+      "yesRemove": "Yes, remove",
+      "removed": "Duplicate registration removed. The account {{email}} was told by e-mail."
     },
     "errors": {
       "generic": "Something went wrong. Try again in a moment.",
@@ -771,6 +782,8 @@
       "share_a_paper": "Both e-mails are in the same paper. Correct the paper first.",
       "reviews_own_paper": "One side reviews a paper of the other. Remove the review assignment first.",
       "registration_taken": "That registration already has an account.",
+      "not_a_second_registration": "The account has no other registration in this edition. Join the registration to the account.",
+      "registration_not_unpaid": "That registration has a payment or a decision by the organisers. Handle it in the Registrations tab.",
       "owner_account": "The site owner's account cannot be removed.",
       "document_in_use": "That document is already on another account.",
       "weak_password": "Weak password: use at least 10 characters and do not use the person's e-mail.",
