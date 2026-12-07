@@ -371,7 +371,7 @@ test.describe('identity by document @identity', () => {
     // 5. Now the address logs in, with the account's password, and Meus dados lists it among the e-mails that count.
     await logIn(page, second);
     await page.goto(`/${EVENT}/meus-dados`);
-    await expect(page.getByLabel('E-mail')).toHaveValue(email);
+    await expect(page.getByLabel('E-mail', { exact: true })).toHaveValue(email);
     await expect(page.getByTestId('account-extra')).toContainText(second);
     await expect(page.getByTestId('unconfirmed-email')).toHaveCount(0);
     await expect(page.getByTestId('account-extra')).not.toContainText('Aguardando confirmação');
