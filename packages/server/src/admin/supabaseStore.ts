@@ -4,6 +4,8 @@ import {
   RegistrationExistsError,
   AccountConflictError,
   type Account,
+  type AccountsJoined,
+  type RegistrationJoined,
   type AccountPatch,
   type AdminRegistration,
   type AdminStore,
@@ -405,6 +407,31 @@ export class SupabaseAdminStore implements AdminStore {
       { method: 'DELETE', headers: { Prefer: 'return=representation' } },
     );
     return rows.length > 0;
+  }
+
+  async listDismissals(eventId: string): Promise<string[]> {
+    const rows = await this.rest.request<{ first_key: string; second_key: string }[]>(
+      `duplicate_dismissals?event_id=eq.${q(eventId)}&select=first_key,second_key&limit=5000`,
+    );
+    return rows.map((r) => `${r.first_key}|${r.second_key}`);
+  }
+
+  async dismissDuplicate(eventId: string, first: string, second: string, by: string): Promise<void> {
+    await this.insertIgnoringDuplicate('duplicate_dismissals', { event_id: eventId, first_key: first, second_key: second, dismissed_by: by });
+  }
+
+  async consolidateAccounts(keep: string, gone: string, by: string, now: Date): Promise<AccountsJoined> {
+    return this.rest.request<AccountsJoined>('rpc/consolidate_accounts', {
+      method: 'POST',
+      body: JSON.stringify({ p_keep: keep, p_gone: gone, p_by: by, p_now: now.toISOString() }),
+    });
+  }
+
+  async consolidateRegistration(registrationId: string, userId: string, by: string, now: Date): Promise<RegistrationJoined> {
+    return this.rest.request<RegistrationJoined>('rpc/consolidate_registration', {
+      method: 'POST',
+      body: JSON.stringify({ p_registration: registrationId, p_user: userId, p_by: by, p_now: now.toISOString() }),
+    });
   }
 
   async shareAPaper(emailA: string, emailB: string): Promise<boolean> {

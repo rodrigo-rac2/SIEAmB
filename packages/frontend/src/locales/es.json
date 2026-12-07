@@ -579,7 +579,8 @@
       "papers": "Trabajos",
       "people": "Personas y roles",
       "requests": "Solicitudes",
-      "announcements": "Comunicados"
+      "announcements": "Comunicados",
+      "duplicates": "Posibles duplicados"
     },
     "states": {
       "PAID": "Pagada",
@@ -720,6 +721,39 @@
       "approve": "Aprobar",
       "refuse": "Rechazar"
     },
+    "duplicates": {
+      "intro": "Cuentas e inscripciones que pueden ser de la misma persona. Revise antes de unir: no se puede deshacer.",
+      "none": "Ningún posible duplicado.",
+      "kind": {
+        "user": "Cuenta",
+        "registration": "Inscripción sin cuenta"
+      },
+      "reason": {
+        "document": "Mismo documento",
+        "name": "Mismo nombre",
+        "email": "Correos parecidos"
+      },
+      "noDocument": "Sin documento",
+      "registration": "Inscripción: {{state}}",
+      "noRegistration": "Sin inscripción",
+      "papers": "Trabajos n.º {{numbers}}",
+      "ownerOnly": "Solo el dueño del sitio puede unir estas cuentas.",
+      "joinRegistration": "Unir la inscripción a la cuenta",
+      "keep": "Mantener {{email}}",
+      "dismiss": "No es la misma persona",
+      "dismissed": "Par retirado de la lista.",
+      "previewTitle": "Lo que va a pasar",
+      "previewKeep": "Queda la cuenta {{email}}.",
+      "previewGone": "La cuenta {{email}} deja de existir y ya no entra al sitio.",
+      "previewRegistration": "La inscripción hecha con {{email}} pasa a esa cuenta.",
+      "previewMoves": "Pasa a la cuenta que queda: {{what}}.",
+      "previewEmails": "correos {{emails}}",
+      "noUndo": "No se puede deshacer.",
+      "sure": "¿Seguro? No se puede deshacer.",
+      "continue": "Continuar",
+      "yes": "Sí, unir",
+      "joined": "Unido en la cuenta {{email}}. Las dos direcciones fueron avisadas por correo."
+    },
     "errors": {
       "generic": "Algo salió mal. Intente de nuevo en un momento.",
       "not_logged_in": "Su sesión terminó. Entre de nuevo.",
@@ -730,6 +764,12 @@
       "email_in_paper": "Ese correo ya es el de otro autor de un trabajo en el que consta esta persona. Corrija primero el trabajo.",
       "email_not_same_person": "Nada en esta edición vincula ese correo con el documento de la cuenta.",
       "email_not_found": "Ese correo no está en esta cuenta.",
+      "invalid_pair": "Par inválido.",
+      "both_registered": "Los dos lados tienen inscripción en esta edición. Cancele o quite una antes.",
+      "share_a_paper": "Los dos correos constan en el mismo trabajo. Corrija el trabajo primero.",
+      "reviews_own_paper": "Un lado evalúa un trabajo del otro. Quite la evaluación primero.",
+      "registration_taken": "Esa inscripción ya tiene cuenta.",
+      "owner_account": "La cuenta del dueño del sitio no se puede quitar.",
       "document_in_use": "Ese documento ya está en otra cuenta.",
       "weak_password": "Contraseña débil: use al menos 10 caracteres y no use el correo de la persona.",
       "account_not_found": "Cuenta no encontrada.",

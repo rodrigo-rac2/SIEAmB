@@ -42,11 +42,23 @@ The papers tab shows administrators "Mesma pessoa com mais de um e-mail": one do
 - **The address has no account of its own:** "Guardar na conta" on the notice (`account-email-add`, Administrador or owner). The server accepts it only when a standing paper or a live registration of the edition lists the address with the account's document. The address joins the person's list as confirmed, the audit line is written and the person is told at the address they log in with. The paper shows up for them at once; a registration or a saved role under that address is joined at their next log-in.
 - **Taking an address off the list:** the owner only, "Remover" next to the address in Pessoas (`account-email-remove`). Nothing else is undone: a registration already joined stays joined.
 - **Making an address of the list the login:** the owner changes the e-mail of the account to it, as above. The address left behind is dropped from the list.
-- **The address has an account of its own:** nothing is offered here. That is two accounts of one person (#370).
+- **The address has an account of its own:** nothing is offered here. That is two accounts of one person: join them in "Possíveis duplicados" (below).
+
+## Two entries of one person (Possíveis duplicados)
+
+The panel's "Possíveis duplicados" tab, for Administrador and the owner, lists accounts and registrations without an account that may be one person: same document, same name, or addresses a few characters apart (ADR-012). Nothing about it is shown to the people themselves.
+
+- **Before joining, be sure it is one person.** A name match alone is often a namesake. Compare the documents; when in doubt, ask the person by e-mail or phone. **A join cannot be undone.**
+- **An account and a registration:** "Reunir a inscrição à conta". The registration and its payment become the account's, and the registration's address joins the person's list.
+- **Two accounts:** choose which one stays ("Manter ..."), normally the one the person logs in with and has confirmed. Everything of the other moves to it, its addresses join the list, and the other account and its login are removed.
+- **Refused until fixed by hand:** both sides registered in the edition (cancel or remove one registration first); both in the same paper (correct the paper); one reviews a paper of the other (take the assignment off).
+- **Namesakes:** "Não é a mesma pessoa" takes the pair off the list for the edition.
+- **A wrong join** is repaired by hand from the line in `audit_logs` (`account.consolidate` or `registration.consolidate`), which says what went away and what moved.
+- Both addresses get an e-mail saying the entries were joined and which address logs in.
 
 ## A registration under another address than the account
 
-The person asks to join them in Minha área; a confirmation link goes to the registration's address and expires. If they no longer read that address, the request appears in the panel under "Pedidos" for an Administrador to decide. If the registration's address is one the person really has, keeping it in the account's list (above) joins the registration at the next log-in, with no request. The open work on this is in #369, #370 and #371.
+The person asks to join them in Minha área; a confirmation link goes to the registration's address and expires. If they no longer read that address, the request appears in the panel under "Pedidos" for an Administrador to decide. If the registration's address is one the person really has, keeping it in the account's list (above) joins the registration at the next log-in, with no request. When the person cannot follow the link and the documents do not agree, an Administrador joins the two in "Possíveis duplicados" (above). The open work on this is in #369.
 
 ## A wrong CPF or passport
 

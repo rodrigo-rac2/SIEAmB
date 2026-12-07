@@ -22,6 +22,8 @@ import {
   type PanelRole,
   type PendingLink,
   type RegistrationPatch,
+  type AccountsJoined,
+  type RegistrationJoined,
 } from './store';
 
 export const NOW = new Date('2026-12-01T15:00:00-03:00');
@@ -85,6 +87,51 @@ export class FakeAdminStore implements AdminStore {
     if (patch.passport === null) delete user.country;
     // The people lists read the name from the account, as the real one does with its join.
     for (const member of this.members) if (member.userId === id) Object.assign(member, { fullName: user.fullName, email: user.email });
+  }
+  dismissals: { eventId: string; first: string; second: string; by: string }[] = [];
+  async listDismissals(eventId: string) {
+    return this.dismissals.filter((d) => d.eventId === eventId).map((d) => `${d.first}|${d.second}`);
+  }
+  async dismissDuplicate(eventId: string, first: string, second: string, by: string) {
+    if (!this.dismissals.some((d) => d.eventId === eventId && d.first === first && d.second === second)) this.dismissals.push({ eventId, first, second, by });
+  }
+  /** A stand-in for the database function: the refusals it shares with the handler's tests, and the moves they look at. */
+  consolidations: { keep: string; gone: string }[] = [];
+  async consolidateAccounts(keep: string, gone: string): Promise<AccountsJoined> {
+    if (keep === gone) return { refused: 'same_account' };
+    const [stays, goes] = [this.users.find((u) => u.id === keep), this.users.find((u) => u.id === gone)];
+    if (!stays || !goes) return { refused: 'account_not_found' };
+    if (goes.owner) return { refused: 'owner_account' };
+    const live = (id: string) => this.registrations.filter((r) => r.userId === id && !r.deletedAt);
+    if (live(keep).some((a) => live(gone).some((b) => a.eventId === b.eventId))) return { refused: 'both_registered' };
+    const registrations = live(gone).length;
+    for (const r of this.registrations) if (r.userId === gone) r.userId = keep;
+    const roles = this.members.filter((m) => m.userId === gone && !this.members.some((k) => k.userId === keep && k.eventId === m.eventId && k.role === m.role));
+    this.members = this.members.filter((m) => m.userId !== gone);
+    for (const m of roles) this.members.push({ ...m, userId: keep, email: stays.email, fullName: stays.fullName });
+    const emails = [goes.email, ...(goes.otherEmails ?? [])];
+    stays.otherEmails = [...(stays.otherEmails ?? []), ...emails];
+    stays.cpf = stays.cpf ?? goes.cpf;
+    this.users = this.users.filter((u) => u.id !== gone);
+    this.consolidations.push({ keep, gone });
+    return {
+      ok: true,
+      gone: { id: goes.id, email: goes.email, fullName: goes.fullName, cpf: goes.cpf ?? null, passport: goes.passport ?? null, country: goes.country ?? null, confirmed: true },
+      emails: emails.map((email) => ({ email, counts: true })),
+      moved: { papers: 0, registrations, roles: roles.length, reviews: 0, notifications: 0, authorLines: 0 },
+    };
+  }
+  async consolidateRegistration(registrationId: string, userId: string): Promise<RegistrationJoined> {
+    const user = this.users.find((u) => u.id === userId);
+    if (!user) return { refused: 'account_not_found' };
+    const registration = this.registrations.find((r) => r.id === registrationId && !r.deletedAt);
+    if (!registration) return { refused: 'registration_not_found' };
+    if (registration.userId) return { refused: 'registration_taken' };
+    if (this.registrations.some((r) => r.userId === userId && r.eventId === registration.eventId && !r.deletedAt)) return { refused: 'both_registered' };
+    registration.userId = userId;
+    const emailKept = !this.holder(registration.email);
+    if (emailKept) user.otherEmails = [...(user.otherEmails ?? []), registration.email];
+    return { ok: true, email: registration.email, emailKept };
   }
   private holder = (email: string) => this.users.find((u) => u.email === email || (u.otherEmails ?? []).includes(email));
   async addEmail(userId: string, email: string) {
