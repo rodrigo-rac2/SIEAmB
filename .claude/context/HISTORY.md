@@ -2,6 +2,15 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-06, night — The notice redrawn, a duplicate registration, login with any e-mail
+
+- **#408 (pull request #409, release #412):** Rodrigo found the notice of more than one e-mail hard to read on production. Redrawn as a block per person and a row per address; the server marks the account's address.
+- **A stuck check:** the docs pull request #407 never got its `e2e-preview`: the branch name made the preview host longer than 63 characters, Vercel shortened it, and the workflow waited on an address that does not exist. Replaced by #410 from a shorter branch; #411 filed.
+- **Production data:** Rodrigo kept the co-author's second address with "Guardar na conta"; read back on production: two addresses on the account, both papers linked, nothing left in the notice. #371 closed as not having happened.
+- **#413 (pull request #414):** the duplicates tab showed a real pair on production, one person registered twice (the first unpaid, the second paid and in the account), with a join button that could only be refused. Each pair now says which action fits; the new one removes the unpaid registration as a duplicate and keeps its address. Starting a payment for a removed registration answers 404 (tried on dev).
+- **#416 (pull request #417):** Rodrigo asked whether any e-mail of an account logs in. It did not. Now the screen tries the login service and then `account/login`, which checks the password against the account that holds the address; recovery resolves the same way. Same refusal for every wrong case.
+- **Release #415** with #413 and #416, merged on Rodrigo's word before he stepped away. #418 opened for a grouped card, low priority.
+
 ## 2026-12-06, evening — A person's list of e-mails, possible duplicates, second release of the day
 
 - **Report:** the papers tab on production showed "Mesma pessoa com mais de um e-mail" for a co-author with an account under a personal address and a paper listing the university one. Not a defect: the place waits for e-mail and document together (ADR-010). The fix was the backlog's #377, and Rodrigo decided to do #377 and #370 the same day.
