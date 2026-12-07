@@ -399,7 +399,8 @@ async function submissions(request: Request, deps: AdminDeps): Promise<Response>
               passport: g.passport,
               country: g.country,
               userId: keeper.get(key)?.id ?? null,
-              lines: [...g.lines.values()].map((l) => ({ ...l, canKeep: keeper.has(key) && !holderOf.has(l.email) })),
+              // `account` marks the address the holder of the document logs in with (#408).
+              lines: [...g.lines.values()].map((l) => ({ ...l, canKeep: keeper.has(key) && !holderOf.has(l.email), account: keeper.get(key)?.email === l.email })),
             })),
         }
       : {}),

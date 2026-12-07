@@ -149,3 +149,59 @@
   gap: var(--space-4, 1rem);
   margin-bottom: var(--space-3, 0.75rem);
 }
+
+/* One person listed under more than one e-mail (#408): a block per person, a row per address. */
+.panel__person {
+  margin-top: var(--space-3, 0.75rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-background, #fff);
+}
+
+.panel__person h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+  margin: 0;
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  font-size: var(--text-base, 1rem);
+}
+
+.panel__person h4 .panel__meta {
+  font-weight: 400;
+}
+
+.panel__person ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel__person li {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) minmax(10rem, 2fr) minmax(10rem, 3fr);
+  align-items: center;
+  gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border-top: 1px solid var(--color-border);
+}
+
+.panel__person-email {
+  overflow-wrap: anywhere;
+}
+
+.panel__person .panel__row-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .panel__person li {
+    grid-template-columns: 1fr;
+  }
+
+  .panel__person .panel__row-actions {
+    justify-content: flex-start;
+  }
+}
