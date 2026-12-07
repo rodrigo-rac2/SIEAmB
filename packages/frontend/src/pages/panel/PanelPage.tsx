@@ -1107,6 +1107,17 @@ function AccountRow({
             ) : (
               <span className="panel__meta">{account.email}</span>
             )}
+            {/* Every address of the account stays in sight while it is edited (#435); they change outside the form. */}
+            {(account.otherEmails ?? []).map((other) => (
+              <span className="panel__meta" key={other} data-testid="edit-other-email">
+                {t('panel.people.otherEmail', { email: other })}
+              </span>
+            ))}
+            {(account.unconfirmedEmails ?? []).map((other) => (
+              <span className="panel__meta" key={other} data-testid="edit-other-email">
+                {t('panel.people.otherEmail', { email: other })} <span className="panel__flag">{t('panel.people.unconfirmed')}</span>
+              </span>
+            ))}
             <span>
               <button className="account__button" type="submit" disabled={busy || fullName.trim().length < 3 || (owner && (!email.trim() || ![0, 11].includes(cpf.replace(/\D/g, '').length) || (passport.trim() !== '' && !country)))}>
                 {t('common.save')}

@@ -1055,6 +1055,33 @@ describe('people tab', () => {
     expect(calls.find((c) => c.url.endsWith('account-email-remove'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'pessoa@gmail.com' });
   });
 
+  it.each([
+    ['an administrator', false],
+    ['the owner', true],
+  ])('keeps every e-mail of the account in sight while %s edits it (#435)', async (_who, owner) => {
+    const data = members('ADMIN', owner);
+    data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, otherEmails: ['pessoa@gmail.com'], unconfirmedEmails: ['antiga@outlook.com'] } : a));
+    stubApi({ members: data });
+    panel('people');
+    const pessoa = await row('Pessoa Comum');
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Editar os dados de Pessoa Comum' }));
+    const lines = within(pessoa).getAllByTestId('edit-other-email');
+    expect(lines.map((l) => l.textContent)).toEqual(['Outro e-mail: pessoa@gmail.com', 'Outro e-mail: antiga@outlook.com E-mail não confirmado']);
+    // They are not fields: an address is taken off or confirmed outside the form.
+    expect(within(pessoa).queryByDisplayValue('pessoa@gmail.com')).not.toBeInTheDocument();
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Cancelar' }));
+    expect(within(pessoa).queryByTestId('edit-other-email')).not.toBeInTheDocument();
+    expect(within(pessoa).getByTestId('account-other-email')).toHaveTextContent('pessoa@gmail.com');
+  });
+
+  it('shows no such line in the form of an account with one e-mail (#435)', async () => {
+    stubApi({ members: members() });
+    panel('people');
+    const pessoa = await row('Pessoa Comum');
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Editar os dados de Pessoa Comum' }));
+    expect(within(pessoa).queryByTestId('edit-other-email')).not.toBeInTheDocument();
+  });
+
   it('marks an e-mail the account never confirmed and sends its link at a click (#422)', async () => {
     const data = members();
     data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, otherEmails: ['pessoa@gmail.com'], unconfirmedEmails: ['antiga@outlook.com'] } : a));
