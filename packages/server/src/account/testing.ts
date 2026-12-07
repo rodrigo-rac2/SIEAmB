@@ -151,6 +151,33 @@ export class FakeAccountStore implements AccountStore {
   async findSecondaryEmailOwner(email: string) {
     return [...this.otherEmails].find(([, list]) => list.includes(email.toLowerCase()))?.[0] ?? null;
   }
+  /** Addresses nobody confirmed, by account id, with the link that was last sent for each (#422). */
+  unconfirmedEmails = new Map<string, { email: string; tokenHash?: string; sentAt?: Date; confirmedAt?: Date }[]>();
+  /** Addresses someone else took in the meantime: confirming one is refused. */
+  takenEmails = new Set<string>();
+  async listUnconfirmedEmails(userId: string) {
+    return (this.unconfirmedEmails.get(userId) ?? []).filter((e) => !e.confirmedAt).map((e) => e.email);
+  }
+  async setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date) {
+    const line = (this.unconfirmedEmails.get(userId) ?? []).find((e) => e.email === email.toLowerCase() && !e.confirmedAt);
+    if (!line) return false;
+    line.tokenHash = tokenHash;
+    line.sentAt = now;
+    return true;
+  }
+  async confirmEmail(tokenHash: string, sentAfter: Date, now: Date) {
+    for (const [userId, lines] of this.unconfirmedEmails) {
+      const line = lines.find((e) => e.tokenHash === tokenHash);
+      if (!line) continue;
+      if (line.confirmedAt) return { userId, email: line.email, already: true };
+      if (!line.sentAt || line.sentAt.getTime() < sentAfter.getTime()) return 'expired' as const;
+      if (this.takenEmails.has(line.email)) return 'in_use' as const;
+      line.confirmedAt = now;
+      this.otherEmails.set(userId, [...(this.otherEmails.get(userId) ?? []), line.email]);
+      return { userId, email: line.email, already: false };
+    }
+    return null;
+  }
   async listRegistrations(userId: string): Promise<OwnRegistration[]> {
     return this.registrations
       .filter((r) => r.userId === userId)

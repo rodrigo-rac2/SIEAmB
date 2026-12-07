@@ -1,6 +1,7 @@
 import { authenticate, isEmail, isWeakPassword, text } from '../account/handlers';
 import type { AuthGateway, AuthUser } from '../account/auth';
-import { renderAccountEmail } from '../account/emails';
+import { emailConfirmUrl, newEmailConfirmToken } from '../account/emailConfirm';
+import { maskEmail, renderAccountEmail } from '../account/emails';
 import { deliverWithin, notifyUsers, sendThroughOutbox, type OutboxDeps, type OutboxMail } from '../core/outbox';
 import { emailLocale, layoutEmail } from '../payments/emailTemplates';
 import { json, readJsonObject, type Log } from '../payments/http';
@@ -799,6 +800,8 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
         email: a.email,
         /** The person's other addresses (ADR-011); only the owner takes one off. */
         otherEmails: a.otherEmails,
+        /** Kept on the account and never confirmed: the link can be sent again (#422). */
+        unconfirmedEmails: a.unconfirmedEmails,
         fullName: a.fullName,
         institution: a.institution,
         // The document is only for the owner, who is the one who can reset it (#272).
@@ -859,6 +862,41 @@ async function accountEmailAdd(request: Request, deps: AdminDeps): Promise<Respo
     await notifyUsers([{ userId: target.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
   }
   return json(200, { ok: true, changed: true });
+}
+
+/**
+ * The link that confirms a second address, as an e-mail to that address and nowhere else
+ * (#422). A new link replaces the one before. Null when the account has no such address.
+ */
+async function emailConfirmMail(deps: AdminDeps, ctx: Context, account: Pick<Account, 'id' | 'email' | 'fullName'>, address: string): Promise<OutboxMail | null> {
+  const { token, hash } = newEmailConfirmToken();
+  const now = deps.now();
+  if (!(await deps.store.setEmailConfirmToken(account.id, address, hash, now))) return null;
+  return {
+    to: address,
+    dedupeKey: `email-confirm-link:${account.id}:${hash.slice(0, 16)}`,
+    ...renderAccountEmail('confirmEmail', 'pt-BR', {
+      firstName: account.fullName ? firstName(account.fullName) : '',
+      eventName: ctx.event.name,
+      accountEmail: maskEmail(account.email),
+      url: emailConfirmUrl(deps.siteUrl, ctx.event.slug, token),
+    }),
+  };
+}
+
+/** An administrator sends the confirmation link to an address the account kept and never confirmed (#422). */
+async function accountEmailConfirmLink(request: Request, deps: AdminDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const found = await onAccount(request, deps, body);
+  if ('response' in found) return found.response;
+  const { ctx, target } = found;
+  const email = text(body.email, 200).toLowerCase();
+  if (!target.unconfirmedEmails.includes(email)) return json(409, { error: 'already_confirmed' });
+  const mail = await emailConfirmMail(deps, ctx, target, email);
+  if (!mail) return json(409, { error: 'already_confirmed' });
+  const recorded = await sendThroughOutbox([mail], deps, deps.now());
+  await audit(deps, ctx, 'account.email_confirm_link', 'user', target.id, { email: target.email, address: email });
+  return json(200, { ok: true, queued: recorded > 0 });
 }
 
 /** Takes an address off a person's list: the owner only, as with changing someone's e-mail (ADR-008 9a, ADR-011). */
@@ -1055,6 +1093,13 @@ async function duplicateConsolidate(request: Request, deps: AdminDeps): Promise<
     deps,
     deps.now(),
   );
+  // An address that came unconfirmed gets its link right away (#422): until it is used the address claims nothing.
+  const links: OutboxMail[] = [];
+  for (const address of result.emails.filter((e) => !e.counts)) {
+    const mail = await emailConfirmMail(deps, ctx, keep.account, address.email);
+    if (mail) links.push(mail);
+  }
+  if (links.length) await sendThroughOutbox(links, deps, deps.now());
   await notifyUsers([{ userId: keep.account.id, eventId: ctx.event.id, kind: 'account.updated', data: {} }], deps);
   return json(200, { ok: true, moved: result.moved });
 }
@@ -1342,6 +1387,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   'account-confirm-link': { POST: accountConfirmLink },
   'account-email-add': { POST: accountEmailAdd },
   'account-email-remove': { POST: accountEmailRemove },
+  'account-email-confirm-link': { POST: accountEmailConfirmLink },
   duplicates: { GET: duplicates },
   'duplicate-dismiss': { POST: duplicateDismiss },
   'duplicate-consolidate': { POST: duplicateConsolidate },

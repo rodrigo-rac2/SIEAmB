@@ -2,6 +2,7 @@ import { parseRows } from '../core/rest';
 import type { PaymentStatus } from '../payments/status';
 import {
   DocumentInUseError,
+  type EmailConfirmed,
   type DocumentHolder,
   type AccountNotification,
   type AccountStore,
@@ -237,6 +238,43 @@ export class SupabaseAccountStore implements AccountStore {
       `user_emails?email=eq.${q(email.toLowerCase())}&is_primary=is.false&confirmed_at=not.is.null&select=user_id&limit=1`,
     );
     return rows[0]?.user_id ?? null;
+  }
+
+  async listUnconfirmedEmails(userId: string): Promise<string[]> {
+    const rows = await this.request<{ email: string }[]>(
+      `user_emails?user_id=eq.${q(userId)}&is_primary=is.false&confirmed_at=is.null&select=email&order=created_at.asc`,
+    );
+    return rows.map((r) => r.email);
+  }
+
+  async setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date): Promise<boolean> {
+    const rows = await this.request<{ id: string }[]>(
+      `user_emails?user_id=eq.${q(userId)}&email=eq.${q(email.toLowerCase())}&is_primary=is.false&confirmed_at=is.null&select=id`,
+      { method: 'PATCH', body: JSON.stringify({ confirm_token_hash: tokenHash, confirm_sent_at: now.toISOString() }) },
+    );
+    return rows.length === 1;
+  }
+
+  async confirmEmail(tokenHash: string, sentAfter: Date, now: Date): Promise<EmailConfirmed | 'expired' | 'in_use' | null> {
+    const found = await this.request<{ id: string; user_id: string; email: string; confirmed_at: string | null; confirm_sent_at: string | null }[]>(
+      `user_emails?confirm_token_hash=eq.${q(tokenHash)}&is_primary=is.false&select=id,user_id,email,confirmed_at,confirm_sent_at&limit=1`,
+    );
+    const row = found[0];
+    if (!row) return null;
+    if (row.confirmed_at) return { userId: row.user_id, email: row.email, already: true };
+    if (!row.confirm_sent_at || Date.parse(`${row.confirm_sent_at.replace(/Z$/, '')}Z`) < sentAfter.getTime()) return 'expired';
+    try {
+      // `confirmed_at=is.null` makes this a compare-and-swap: two clicks confirm once.
+      const rows = await this.request<{ id: string }[]>(
+        `user_emails?id=eq.${q(row.id)}&confirmed_at=is.null&select=id`,
+        { method: 'PATCH', body: JSON.stringify({ confirmed_at: now.toISOString() }) },
+      );
+      return { userId: row.user_id, email: row.email, already: rows.length === 0 };
+    } catch (error) {
+      // Someone created an account with this address, or confirmed it, in the meantime (ADR-011, decision 4).
+      if (error instanceof StoreError && error.code === UNIQUE_VIOLATION) return 'in_use';
+      throw error;
+    }
   }
 
   async listRegistrations(userId: string): Promise<OwnRegistration[]> {

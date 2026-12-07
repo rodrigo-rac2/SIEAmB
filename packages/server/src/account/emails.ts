@@ -8,7 +8,11 @@ export type AccountEmailKind =
   /** Choose a new password. */
   | 'recovery'
   /** "Is this registration yours?", sent to the registration's address (#209). */
-  | 'link';
+  | 'link'
+  /** Confirm a second address of an account, sent to that address (#422). */
+  | 'confirmEmail'
+  /** Tells the account, at the address it logs in with, that a second address was confirmed (#422). */
+  | 'emailConfirmed';
 
 export interface AccountEmailData {
   /** First name, or empty when we do not know it. */
@@ -16,7 +20,11 @@ export interface AccountEmailData {
   eventName: string;
   /** Where the button goes. */
   url: string;
-  /** For `link`: the masked address of the account asking for the registration. */
+  /**
+   * For `link`: the masked address of the account asking for the registration. For
+   * `confirmEmail`: the masked login address of the account. For `emailConfirmed`: the
+   * address that was confirmed.
+   */
   accountEmail?: string;
 }
 
@@ -73,6 +81,23 @@ const COPY: Record<'pt-BR' | 'en' | 'es' | 'zh-CN', LocaleCopy> = {
         ],
         linkLabel: 'Sim, a inscrição é minha',
       },
+      confirmEmail: {
+        subject: (d) => `Confirme este e-mail na sua conta (${d.eventName})`,
+        body: (d) => [
+          `Este e-mail está guardado na conta de ${d.accountEmail} no site do ${d.eventName}, e ainda não foi confirmado.`,
+          'Para confirmar, use o link abaixo, que vale por 24 horas. Depois disso você também entra no site com este e-mail, e o que foi feito com ele aparece na conta.',
+          'Se você não reconhece a conta, ignore esta mensagem: nada muda.',
+        ],
+        linkLabel: 'Confirmar este e-mail',
+      },
+      emailConfirmed: {
+        subject: (d) => `Um e-mail foi confirmado na sua conta (${d.eventName})`,
+        body: (d) => [
+          `O e-mail ${d.accountEmail} foi confirmado na sua conta no site do ${d.eventName}. Você também pode entrar com ele, com a mesma senha.`,
+          'Se não foi você, fale com a organização.',
+        ],
+        linkLabel: 'Entrar na minha conta',
+      },
     },
   },
   en: {
@@ -114,6 +139,23 @@ const COPY: Record<'pt-BR' | 'en' | 'es' | 'zh-CN', LocaleCopy> = {
           'If you do not recognise the request, ignore this message: the registration stays as it is.',
         ],
         linkLabel: 'Yes, the registration is mine',
+      },
+      confirmEmail: {
+        subject: (d) => `Confirm this e-mail on your account (${d.eventName})`,
+        body: (d) => [
+          `This e-mail is kept on the account of ${d.accountEmail} on the ${d.eventName} website, and has not been confirmed yet.`,
+          'To confirm it, use the link below, valid for 24 hours. After that you can also log in with this e-mail, and what was done with it shows in the account.',
+          'If you do not recognise the account, ignore this message: nothing changes.',
+        ],
+        linkLabel: 'Confirm this e-mail',
+      },
+      emailConfirmed: {
+        subject: (d) => `An e-mail was confirmed on your account (${d.eventName})`,
+        body: (d) => [
+          `The e-mail ${d.accountEmail} was confirmed on your account on the ${d.eventName} website. You can also log in with it, with the same password.`,
+          'If it was not you, contact the organisers.',
+        ],
+        linkLabel: 'Log in to my account',
       },
     },
   },
@@ -157,6 +199,23 @@ const COPY: Record<'pt-BR' | 'en' | 'es' | 'zh-CN', LocaleCopy> = {
         ],
         linkLabel: 'Sí, la inscripción es mía',
       },
+      confirmEmail: {
+        subject: (d) => `Confirme este correo en su cuenta (${d.eventName})`,
+        body: (d) => [
+          `Este correo está guardado en la cuenta de ${d.accountEmail} en el sitio del ${d.eventName}, y aún no fue confirmado.`,
+          'Para confirmarlo, use el enlace de abajo, válido por 24 horas. Después también podrá entrar en el sitio con este correo, y lo que se hizo con él aparecerá en la cuenta.',
+          'Si no reconoce la cuenta, ignore este mensaje: nada cambia.',
+        ],
+        linkLabel: 'Confirmar este correo',
+      },
+      emailConfirmed: {
+        subject: (d) => `Un correo fue confirmado en su cuenta (${d.eventName})`,
+        body: (d) => [
+          `El correo ${d.accountEmail} fue confirmado en su cuenta en el sitio del ${d.eventName}. También puede entrar con él, con la misma contraseña.`,
+          'Si no fue usted, hable con la organización.',
+        ],
+        linkLabel: 'Entrar en mi cuenta',
+      },
     },
   },
   'zh-CN': {
@@ -198,6 +257,23 @@ const COPY: Record<'pt-BR' | 'en' | 'es' | 'zh-CN', LocaleCopy> = {
           '如果您不认识此请求，请忽略此邮件：注册保持不变。',
         ],
         linkLabel: '是的，这是我的注册',
+      },
+      confirmEmail: {
+        subject: (d) => `请在您的账户中确认此邮箱（${d.eventName}）`,
+        body: (d) => [
+          `此邮箱保存在 ${d.eventName} 网站上 ${d.accountEmail} 的账户中，尚未确认。`,
+          '请通过下面的链接确认，链接 24 小时内有效。确认后您也可以用此邮箱登录，用它完成的内容将显示在账户中。',
+          '如果您不认识该账户，请忽略此邮件：不会有任何更改。',
+        ],
+        linkLabel: '确认此邮箱',
+      },
+      emailConfirmed: {
+        subject: (d) => `您的账户已确认一个邮箱（${d.eventName}）`,
+        body: (d) => [
+          `邮箱 ${d.accountEmail} 已在您 ${d.eventName} 网站的账户中确认。您也可以用它登录，密码相同。`,
+          '如果不是您本人操作，请联系组委会。',
+        ],
+        linkLabel: '登录我的账户',
       },
     },
   },

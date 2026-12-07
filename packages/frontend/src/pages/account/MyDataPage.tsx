@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useEvent } from '../../contexts/EventContext';
 import {
   accountErrorText,
+  requestEmailConfirm,
   fetchAccount,
   saveProfile,
   type Account,
@@ -120,6 +121,48 @@ function RegistrationData({
   );
 }
 
+/** An address kept on the account that was never confirmed, with the button that sends its link again (#422). */
+function UnconfirmedEmail({ email, token, eventSlug }: { email: string; token: string; eventSlug: string }) {
+  const { t, i18n } = useTranslation();
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const resend = async () => {
+    setState('sending');
+    setError(null);
+    try {
+      await requestEmailConfirm(token, email, eventSlug, i18n.language);
+      setState('sent');
+    } catch (err) {
+      setError(accountErrorText(t, err));
+      setState('idle');
+    }
+  };
+  return (
+    <div className="account__data-email" data-testid="unconfirmed-email" aria-busy={state === 'sending'}>
+      <span>{email}</span>{' '}
+      <button
+        className="account__button account__button--quiet"
+        type="button"
+        disabled={state === 'sending'}
+        aria-label={t('account.data.resendFor', { email })}
+        onClick={() => void resend()}
+      >
+        {state === 'sending' ? t('common.processing') : t('account.data.resend')}
+      </button>
+      {state === 'sent' && (
+        <p className="account__notice account__notice--ok" role="status">
+          {t('account.data.resent', { email })}
+        </p>
+      )}
+      {error && (
+        <p className="reg-form__error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** `/:event/meus-dados`: what the site holds about the person, next to what their registration says (#369). */
 export function MyDataPage() {
   const { t } = useTranslation();
@@ -162,6 +205,7 @@ export function MyDataPage() {
   const here = account?.registrations.filter((r) => r.eventSlug === event?.slug) ?? [];
   const roles = [...new Set((account?.user.roles ?? []).filter((r) => r.eventSlug === event?.slug).map((r) => r.role))];
   const otherEmails = account?.user.otherEmails ?? [];
+  const unconfirmedEmails = account?.user.unconfirmedEmails ?? [];
   const waiting = account?.suggestions.some((s) => s.eventSlug === event?.slug) ?? false;
 
   return (
@@ -186,12 +230,22 @@ export function MyDataPage() {
 
               <h2>{t('account.data.accountTitle')}</h2>
               <ProfileForm account={account} onSave={save} />
-              {(otherEmails.length > 0 || roles.length > 0) && (
+              {(otherEmails.length > 0 || unconfirmedEmails.length > 0 || roles.length > 0) && (
                 <dl className="account__data" data-testid="account-extra">
                   {otherEmails.length > 0 && (
                     <>
                       <dt>{t('account.data.otherEmails')}</dt>
                       <dd>{otherEmails.join(', ')}</dd>
+                    </>
+                  )}
+                  {unconfirmedEmails.length > 0 && (
+                    <>
+                      <dt>{t('account.data.unconfirmedEmails')}</dt>
+                      <dd>
+                        {unconfirmedEmails.map((email) => (
+                          <UnconfirmedEmail key={email} email={email} token={accessToken} eventSlug={paths.slug} />
+                        ))}
+                      </dd>
                     </>
                   )}
                   {roles.length > 0 && (

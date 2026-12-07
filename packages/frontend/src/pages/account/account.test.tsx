@@ -8,6 +8,7 @@ import { TopBar } from '../../components/layout/TopBar';
 import { AuthContext, type AuthState } from '../../contexts/AuthContext';
 import { EventProvider } from '../../contexts/EventContext';
 import { saveProfile, type Account } from '../../services/account';
+import { EmailConfirmPage } from './EmailConfirmPage';
 import { LinkPage } from './LinkPage';
 import { LoginPage, safeNext } from './LoginPage';
 import { MyAreaPage } from './MyAreaPage';
@@ -1615,5 +1616,90 @@ describe('RegistrationForm with accounts (#210)', () => {
     expect(screen.getByLabelText('CPF')).toHaveValue('529.982.247-25');
     expect(screen.getByLabelText('Instituição')).toHaveValue('UFCG');
     expect(screen.getByText('A inscrição usa o e-mail da sua conta.')).toBeInTheDocument();
+  });
+});
+
+describe('a second e-mail confirmed later (#422)', () => {
+  const PAGE = ['/2027/meus-dados', <MyDataPage key="page" />] as const;
+  const waiting = (emails: string[], otherEmails: string[] = []) => account({ user: { ...account().user, otherEmails, unconfirmedEmails: emails } });
+
+  it('lists the address as waiting for confirmation, apart from the e-mails that count', async () => {
+    stubApi({ me: { body: waiting(['antigo@outlook.com'], ['mcs@usp.br']) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const extra = await screen.findByTestId('account-extra');
+    expect(extra).toHaveTextContent('Outros e-mailsmcs@usp.br');
+    expect(extra).toHaveTextContent('Aguardando confirmação');
+    expect(within(extra).getAllByTestId('unconfirmed-email')).toHaveLength(1);
+    expect(within(extra).getByTestId('unconfirmed-email')).toHaveTextContent('antigo@outlook.com');
+  });
+
+  it('shows no such line when every e-mail is confirmed', async () => {
+    stubApi({ me: { body: waiting([], ['mcs@usp.br']) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const extra = await screen.findByTestId('account-extra');
+    expect(extra).not.toHaveTextContent('Aguardando confirmação');
+    expect(screen.queryByTestId('unconfirmed-email')).not.toBeInTheDocument();
+  });
+
+  it('sends the link again for the address that was clicked, and says so', async () => {
+    const calls = stubApi({ me: { body: waiting(['antigo@outlook.com', 'outro@x.org']) }, 'email-confirm-request': { status: 202, body: { ok: true } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reenviar link a outro@x.org' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Link enviado a outro@x.org. Vale por 24 horas.');
+    const sent = calls.filter((c) => c.url.endsWith('email-confirm-request'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toEqual({ email: 'outro@x.org', eventSlug: '2027', locale: 'pt-BR' });
+    expect(sent[0]!.authorization).toBe('Bearer access-token-1');
+  });
+
+  it.each([
+    ['too_many_attempts', 429, /Muitas tentativas/],
+    ['email_not_found', 404, 'Este e-mail não está aguardando confirmação.'],
+  ])('explains %s and leaves the button to try again', async (error, status, message) => {
+    stubApi({ me: { body: waiting(['antigo@outlook.com']) }, 'email-confirm-request': { status, body: { error } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reenviar link a antigo@outlook.com' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: 'Reenviar link a antigo@outlook.com' })).toBeEnabled();
+    expect(screen.queryByText(/Link enviado/)).not.toBeInTheDocument();
+  });
+
+  describe('the page the link opens', () => {
+    it('confirms with the token of the link, once, with no session, and points to the login', async () => {
+      const calls = stubApi({ 'email-confirm': { body: { ok: true } } });
+      mount('/2027/conta/confirmar-email?t=email-one', <EmailConfirmPage />);
+      expect(await screen.findByRole('heading', { name: 'E-mail confirmado' })).toBeInTheDocument();
+      expect(calls).toEqual([expect.objectContaining({ method: 'POST', body: { token: 'email-one', eventSlug: '2027', locale: 'pt-BR' }, authorization: null })]);
+      expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/2027/conta/entrar');
+    });
+
+    it('says the e-mail was already confirmed for a link used before, and points a logged-in person to Meus dados', async () => {
+      stubApi({ 'email-confirm': { body: { ok: true, already: true } } });
+      mount('/2027/conta/confirmar-email?t=email-twice', <EmailConfirmPage />, auth(LOGGED_IN));
+      expect(await screen.findByRole('heading', { name: 'Este e-mail já estava confirmado' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '/2027/meus-dados');
+    });
+
+    it.each([
+      ['link_expired', 410, 'Este link expirou. Peça outro em Meus dados.'],
+      ['link_not_found', 404, 'Este link não é válido.'],
+      ['email_in_use', 409, 'Este e-mail já tem uma conta. Fale com a organização.'],
+      ['too_many_attempts', 429, /Muitas tentativas/],
+    ])('explains %s', async (error, status, message) => {
+      stubApi({ 'email-confirm': { status, body: { error } } });
+      mount(`/2027/conta/confirmar-email?t=email-${error}`, <EmailConfirmPage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(screen.queryByTestId('email-confirmed')).not.toBeInTheDocument();
+    });
+
+    it('does not call the server without a token, and is not there with accounts off', async () => {
+      const calls = stubApi({});
+      const first = mount('/2027/conta/confirmar-email', <EmailConfirmPage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Este link não é válido.');
+      first.unmount();
+      mount('/2027/conta/confirmar-email?t=email-off', <EmailConfirmPage />, auth({ enabled: false }));
+      expect(await screen.findByText('Página não encontrada')).toBeInTheDocument();
+      expect(calls).toEqual([]);
+    });
   });
 });

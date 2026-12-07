@@ -360,6 +360,14 @@
       "doneTitle": "Inscripción unida a la cuenta",
       "doneBody": "La inscripción y el pago ahora aparecen en la cuenta que hizo la solicitud."
     },
+    "emailConfirm": {
+      "title": "Confirmar correo",
+      "doneTitle": "Correo confirmado",
+      "alreadyTitle": "Este correo ya estaba confirmado",
+      "doneBody": "También puede entrar en el sitio con él, con la misma contraseña.",
+      "expired": "Este enlace expiró. Pida otro en Mis datos.",
+      "inUse": "Este correo ya tiene una cuenta. Hable con la organización."
+    },
     "area": {
       "title": "Mi área",
       "registrationTitle": "Mi inscripción",
@@ -416,7 +424,9 @@
       "cpf_in_use": "CPF ya registrado con el correo {{email}}.",
       "cpf_in_use_plain": "CPF ya registrado en otra cuenta.",
       "passport_in_use": "Pasaporte ya registrado con el correo {{email}}.",
-      "passport_in_use_plain": "Pasaporte ya registrado en otra cuenta."
+      "passport_in_use_plain": "Pasaporte ya registrado en otra cuenta.",
+      "email_in_use": "Este correo ya tiene una cuenta. Hable con la organización.",
+      "email_not_found": "Este correo no está esperando confirmación."
     },
     "document": {
       "title": "Documento",
@@ -444,7 +454,11 @@
       "nameUsed": "Nombre de la cuenta actualizado.",
       "askOrganisers": "Para corregirlo, contacte a la organización.",
       "contact": "Contacto",
-      "found": "Hay una inscripción con su documento, hecha con otro correo. Compruébela en Mi área."
+      "found": "Hay una inscripción con su documento, hecha con otro correo. Compruébela en Mi área.",
+      "unconfirmedEmails": "Esperando confirmación",
+      "resend": "Reenviar enlace",
+      "resendFor": "Reenviar enlace a {{email}}",
+      "resent": "Enlace enviado a {{email}}. Vale por 24 horas."
     }
   },
   "papers": {
@@ -734,7 +748,9 @@
       "added": "Rol otorgado. La persona fue avisada por correo.",
       "invited": "Aún sin cuenta. El rol queda guardado y la persona fue avisada por correo.",
       "waiting": "todavía sin cuenta",
-      "nobody": "Nadie con este rol."
+      "nobody": "Nadie con este rol.",
+      "emailConfirmLink": "Enviar enlace de confirmación",
+      "emailConfirmLinkFor": "Enviar enlace de confirmación a {{email}}"
     },
     "requests": {
       "intro": "Solicitudes para unir a la cuenta una inscripción hecha con otro correo. Confirme con la persona antes de aprobar.",

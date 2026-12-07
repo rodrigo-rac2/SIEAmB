@@ -2320,3 +2320,107 @@ describe('possible duplicates (ADR-012, #370)', () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe('a second address confirmed later (#422)', () => {
+  const OLD = 'ana.antiga@outlook.com';
+  const ANA = { id: 'u-ana', email: 'ana.reis@gmail.com', fullName: 'Ana Reis', cpf: '52998224725' };
+  const start = () => {
+    const ctx = setup();
+    ctx.store.users.push({ ...ANA, unconfirmedEmails: [OLD] });
+    return ctx;
+  };
+  const accountOf = async (deps: AdminDeps, token: string, id: string) =>
+    ((await body(await get(deps, 'members', token))).accounts as { userId: string; otherEmails: string[]; unconfirmedEmails: string[] }[]).find((x) => x.userId === id)!;
+
+  it('shows the address in the list of accounts as unconfirmed, apart from the ones that count', async () => {
+    const { deps, tokens } = start();
+    const account = await accountOf(deps, tokens.admin, ANA.id);
+    expect(account.unconfirmedEmails).toEqual([OLD]);
+    expect(account.otherEmails).toEqual([]);
+    expect((await accountOf(deps, tokens.admin, NOBODY.id)).unconfirmedEmails).toEqual([]);
+  });
+
+  it('sends the link to that address only, never returns it, and writes the audit line', async () => {
+    const { deps, tokens, store, sent } = start();
+    const response = await post(deps, 'account-email-confirm-link', tokens.admin, { userId: ANA.id, email: ` ${OLD.toUpperCase()} ` });
+    const answer = await body(response);
+    expect(answer).toEqual({ ok: true, queued: true });
+    expect(sent.map((m) => m.to)).toEqual([OLD]);
+    expect(sent[0]!.subject).toContain('Confirme este e-mail na sua conta');
+    expect(sent[0]!.text).toContain('/conta/confirmar-email?t=');
+    expect(sent[0]!.text).toContain('a•••@gmail.com');
+    expect(sent[0]!.text).not.toContain(ANA.email);
+    expect(store.emailConfirmTokens).toHaveLength(1);
+    expect(sent[0]!.text).not.toContain(store.emailConfirmTokens[0]!.tokenHash);
+    expect(JSON.stringify(answer)).not.toContain('confirmar-email');
+    expect(store.audits.at(-1)).toMatchObject({ action: 'account.email_confirm_link', entityId: ANA.id, meta: { email: ANA.email, address: OLD } });
+  });
+
+  it('a second send replaces the link of the first', async () => {
+    const { deps, tokens, store } = start();
+    await post(deps, 'account-email-confirm-link', tokens.admin, { userId: ANA.id, email: OLD });
+    const first = store.emailConfirmTokens[0]!.tokenHash;
+    await post(deps, 'account-email-confirm-link', tokens.admin, { userId: ANA.id, email: OLD });
+    expect(store.emailConfirmTokens).toHaveLength(1);
+    expect(store.emailConfirmTokens[0]!.tokenHash).not.toBe(first);
+  });
+
+  it('refuses an address that is not waiting: the login one, one that counts, one the account does not have', async () => {
+    const { deps, tokens, store, sent } = start();
+    store.users.find((u) => u.id === ANA.id)!.otherEmails = ['ana@ufrn.br'];
+    for (const email of [ANA.email, 'ana@ufrn.br', 'nunca@x.org', '']) {
+      const response = await post(deps, 'account-email-confirm-link', tokens.admin, { userId: ANA.id, email });
+      expect(response.status).toBe(409);
+      expect(await body(response)).toEqual({ error: 'already_confirmed' });
+    }
+    expect(sent).toEqual([]);
+    expect(store.audits.some((a) => a.action === 'account.email_confirm_link')).toBe(false);
+  });
+
+  it('is for administrators, and only the owner acts on the owner', async () => {
+    const { deps, tokens, store, sent } = start();
+    store.users.find((u) => u.id === PLATFORM.id)!.unconfirmedEmails = [OLD];
+    const ask = (token: string | undefined, userId = ANA.id) => post(deps, 'account-email-confirm-link', token, { userId, email: OLD });
+    expect((await ask(undefined)).status).toBe(401);
+    expect((await ask(tokens.organiser)).status).toBe(403);
+    // A reviewer is not told the organisation area exists.
+    expect((await ask(tokens.reviewer)).status).toBe(404);
+    expect((await ask(tokens.admin, PLATFORM.id)).status).toBe(403);
+    expect((await ask(tokens.admin, 'u-nobody-at-all')).status).toBe(404);
+    expect(sent).toEqual([]);
+  });
+
+  it('the administrator who keeps the address from the notice confirms it without a link', async () => {
+    const { deps, tokens, store } = start();
+    store.seed({ email: OLD, cpf: ANA.cpf });
+    const response = await post(deps, 'account-email-add', tokens.admin, { userId: ANA.id, email: OLD });
+    expect(await body(response)).toEqual({ ok: true, changed: true });
+    const account = await accountOf(deps, tokens.admin, ANA.id);
+    expect(account.otherEmails).toEqual([OLD]);
+    expect(account.unconfirmedEmails).toEqual([]);
+  });
+
+  it('at the join, an account that never confirmed its e-mail leaves the address unconfirmed and the link goes out to it', async () => {
+    const { deps, tokens, store, sent } = setup();
+    store.users.push({ id: 'u-a', email: OLD, fullName: 'Ana Reis', cpf: ANA.cpf }, { ...ANA, id: 'u-b', cpf: '11144477735' });
+    store.neverConfirmed.add('u-a');
+    const response = await post(deps, 'duplicate-consolidate', tokens.admin, { keep: 'user:u-b', gone: 'user:u-a' });
+    expect(response.status).toBe(200);
+    const account = await accountOf(deps, tokens.admin, 'u-b');
+    expect(account.unconfirmedEmails).toEqual([OLD]);
+    expect(account.otherEmails).toEqual([]);
+    const links = sent.filter((m) => m.text.includes('/conta/confirmar-email?t='));
+    expect(links.map((m) => m.to)).toEqual([OLD]);
+    expect(store.emailConfirmTokens.map((t) => ({ userId: t.userId, email: t.email }))).toEqual([{ userId: 'u-b', email: OLD }]);
+    // The notice of the join still reaches both addresses.
+    expect(sent.filter((m) => m.subject.includes('reunidos')).map((m) => m.to).sort()).toEqual([ANA.email, OLD].sort());
+  });
+
+  it('at the join of two confirmed accounts no link is sent', async () => {
+    const { deps, tokens, store, sent } = setup();
+    store.users.push({ id: 'u-a', email: OLD, fullName: 'Ana Reis', cpf: ANA.cpf }, { ...ANA, id: 'u-b', cpf: '11144477735' });
+    await post(deps, 'duplicate-consolidate', tokens.admin, { keep: 'user:u-b', gone: 'user:u-a' });
+    expect(sent.some((m) => m.text.includes('confirmar-email'))).toBe(false);
+    expect(store.emailConfirmTokens).toEqual([]);
+  });
+});

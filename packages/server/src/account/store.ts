@@ -93,6 +93,14 @@ export class DocumentInUseError extends Error {
   }
 }
 
+/** An address that a confirmation link was used for (#422). */
+export interface EmailConfirmed {
+  userId: string;
+  email: string;
+  /** The link had been used before: nothing changed now. */
+  already: boolean;
+}
+
 export interface AccountNotification {
   id: string;
   kind: string;
@@ -133,6 +141,16 @@ export interface AccountStore {
    * in with (ADR-011); null when nobody does.
    */
   findSecondaryEmailOwner(email: string): Promise<string | null>;
+  /** Addresses kept on the account that were never confirmed (#422): they claim nothing until their link is used. */
+  listUnconfirmedEmails(userId: string): Promise<string[]>;
+  /** Records a new confirmation link for an unconfirmed address, in place of the one before. False when the account has no such address. */
+  setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date): Promise<boolean>;
+  /**
+   * Uses a confirmation link: the address starts to count on its account. `already` for a
+   * link used before, `expired` for one sent before `sentAfter`, `in_use` when someone else
+   * holds the address by now, null for a link nobody sent.
+   */
+  confirmEmail(tokenHash: string, sentAfter: Date, now: Date): Promise<EmailConfirmed | 'expired' | 'in_use' | null>;
   listRegistrations(userId: string): Promise<OwnRegistration[]>;
 
   /** Registrations with this CPF, or this passport and country. Empty for an empty query. */

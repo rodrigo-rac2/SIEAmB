@@ -85,6 +85,8 @@ export interface PanelMembers {
     email: string;
     /** The person's other addresses (ADR-011). */
     otherEmails?: string[];
+    /** Kept on the account and never confirmed (#422). */
+    unconfirmedEmails?: string[];
     fullName: string;
     institution: string | null;
     /** Sent to the owner only, who is the one who can change them (#272, ADR-010). */
@@ -307,6 +309,9 @@ export const sendConfirmLink = (token: string, slug: string, userId: string) =>
 /** Keeps one more address in a person's list, from the notice of the papers tab (ADR-011, #377). */
 export const keepAccountEmail = (token: string, slug: string, userId: string, email: string) =>
   request<{ ok: true; changed: boolean }>('POST', 'account-email-add', token, slug, { userId, email });
+/** Sends the confirmation link to an address the account kept and never confirmed (#422). */
+export const sendEmailConfirmLink = (token: string, slug: string, userId: string, email: string) =>
+  request<{ ok: true; queued: boolean }>('POST', 'account-email-confirm-link', token, slug, { userId, email });
 /** The owner takes an address off a person's list (ADR-011). */
 export const removeAccountEmail = (token: string, slug: string, userId: string, email: string) =>
   request<{ ok: true }>('POST', 'account-email-remove', token, slug, { userId, email });
