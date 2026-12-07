@@ -1,14 +1,17 @@
 name: E2E on Vercel deployment
 
-# Runs the full Playwright suite against the Vercel deployment of the commit being checked.
+# Runs the smoke tests, on Chromium, against the Vercel deployment of the commit being checked (#439).
+# The whole suite on every browser runs once a day against dev (e2e-nightly.yml): every request
+# of a test counts on Vercel's meters, and five browsers on every push used up the month's allowance.
 # It does not depend on the Vercel GitHub app (which stopped posting deployments on 2026-10-12, #89):
 # the deployment URL follows from the branch, and /version.json (emitted by the frontend build)
 # tells us when that URL serves the commit under test.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # After a release, the same tests look at production. Dev is covered by the daily run.
   push:
-    branches: [develop, main]
+    branches: [main]
 
 concurrency:
   group: e2e-preview-${{ github.event.pull_request.number || github.ref }}
@@ -60,9 +63,9 @@ jobs:
           echo "::error::$URL never served $SHA (30 min). Check the Vercel build for this commit."
           exit 1
 
-  # One job per browser project, side by side (#332): the three engines on a desktop and a
-  # phone of each mobile family. They run in Playwright's image, which has the browsers and
-  # their system packages already: nothing is installed from a package mirror during the run (#337).
+  # One browser here; the five projects (#332) run in the daily workflow. The job runs in
+  # Playwright's image, which has the browsers and their system packages already: nothing is
+  # installed from a package mirror during the run (#337).
   browsers:
     needs: deployment
     name: e2e-preview (${{ matrix.project }})
@@ -76,7 +79,7 @@ jobs:
       # A failure on one browser says nothing about the others: let them all finish.
       fail-fast: false
       matrix:
-        project: [chromium, firefox, webkit, mobile, mobile-safari]
+        project: [chromium]
     env:
       # Firefox refuses to start as root in a home that is not root's.
       HOME: /root
@@ -99,7 +102,7 @@ jobs:
           # service; they skip themselves on production.
           SUPABASE_DEV_URL: ${{ secrets.SUPABASE_DEV_URL }}
           SUPABASE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DEV_SERVICE_ROLE_KEY }}
-        run: npm run test -w @sieamb/e2e -- --project=${{ matrix.project }}
+        run: npm run test -w @sieamb/e2e -- --project=${{ matrix.project }} --grep "@smoke|@deployed"
       # A run cancelled by a newer push never reaches Playwright's teardown (#248):
       # this step runs whatever happened, removes the job's data and fails if any is left.
       - name: Remove this job's test data
@@ -115,8 +118,8 @@ jobs:
           path: packages/e2e/playwright-report/
           retention-days: 7
 
-  # The check the branch rules require, under the name they know: passes only when every
-  # browser passed. A skipped or cancelled browser job is not a pass.
+  # The check the branch rules require, under the name they know: passes only when the
+  # browser job passed. A skipped or cancelled browser job is not a pass.
   e2e-preview:
     needs: [deployment, browsers]
     if: always()

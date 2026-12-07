@@ -247,6 +247,43 @@ export class SupabaseAccountStore implements AccountStore {
     return rows.map((r) => r.email);
   }
 
+  async findEmailOwner(email: string): Promise<string | null> {
+    const rows = await this.request<{ user_id: string }[]>(
+      `user_emails?email=eq.${q(email.toLowerCase())}&or=(is_primary.is.true,confirmed_at.not.is.null)&select=user_id&limit=1`,
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
+  async addUnconfirmedEmail(userId: string, email: string, now: Date): Promise<boolean> {
+    try {
+      await this.request<unknown>('user_emails', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          user_id: userId,
+          email: email.toLowerCase(),
+          is_primary: false,
+          source: 'ADDED_BY_USER',
+          created_by: userId,
+          created_at: now.toISOString(),
+        }),
+      });
+      return true;
+    } catch (error) {
+      // The account already has a line for this address.
+      if (error instanceof StoreError && error.code === UNIQUE_VIOLATION) return false;
+      throw error;
+    }
+  }
+
+  async removeUnconfirmedEmail(userId: string, email: string): Promise<boolean> {
+    const rows = await this.request<{ id: string }[]>(
+      `user_emails?user_id=eq.${q(userId)}&email=eq.${q(email.toLowerCase())}&is_primary=is.false&confirmed_at=is.null&select=id`,
+      { method: 'DELETE', headers: { Prefer: 'return=representation' } },
+    );
+    return rows.length === 1;
+  }
+
   async setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date): Promise<boolean> {
     const rows = await this.request<{ id: string }[]>(
       `user_emails?user_id=eq.${q(userId)}&email=eq.${q(email.toLowerCase())}&is_primary=is.false&confirmed_at=is.null&select=id`,

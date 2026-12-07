@@ -154,3 +154,23 @@
 .account__data-email + .account__data-email {
   margin-top: 0.35rem;
 }
+
+/* Adding another e-mail in Meus dados (#437): one field and its button on a line. */
+.account__email-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  margin: 1rem 0 0;
+}
+
+.account__email-add .reg-form__field {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  margin: 0;
+}
+
+.account__email-add > p {
+  flex-basis: 100%;
+  margin: 0;
+}

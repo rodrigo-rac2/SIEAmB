@@ -426,7 +426,8 @@
       "passport_in_use": "Passaporte já cadastrado com o e-mail {{email}}.",
       "passport_in_use_plain": "Passaporte já cadastrado em outra conta.",
       "email_in_use": "Este e-mail já tem uma conta. Fale com a organização.",
-      "email_not_found": "Este e-mail não está aguardando confirmação."
+      "email_not_found": "Este e-mail não está aguardando confirmação.",
+      "too_many_emails": "Confirme ou remova um e-mail antes de adicionar outro."
     },
     "document": {
       "title": "Documento",
@@ -458,7 +459,14 @@
       "unconfirmedEmails": "Aguardando confirmação",
       "resend": "Reenviar link",
       "resendFor": "Reenviar link a {{email}}",
-      "resent": "Link enviado a {{email}}. Vale por 24 horas."
+      "resent": "Link enviado a {{email}}. Vale por 24 horas.",
+      "addEmail": "Adicionar outro e-mail",
+      "add": "Adicionar",
+      "addHint": "Enviamos um link de confirmação. O e-mail passa a valer depois de confirmado.",
+      "added": "Link de confirmação enviado a {{email}}. Vale por 24 horas.",
+      "alreadyYours": "{{email}} já está na sua conta.",
+      "remove": "Remover",
+      "removeFor": "Remover {{email}}"
     }
   },
   "papers": {

@@ -426,7 +426,8 @@
       "passport_in_use": "Passport already registered with the e-mail {{email}}.",
       "passport_in_use_plain": "Passport already registered to another account.",
       "email_in_use": "This e-mail already has an account. Contact the organisers.",
-      "email_not_found": "This e-mail is not waiting for confirmation."
+      "email_not_found": "This e-mail is not waiting for confirmation.",
+      "too_many_emails": "Confirm or remove an e-mail before adding another."
     },
     "document": {
       "title": "Document",
@@ -458,7 +459,14 @@
       "unconfirmedEmails": "Waiting for confirmation",
       "resend": "Send link again",
       "resendFor": "Send link again to {{email}}",
-      "resent": "Link sent to {{email}}. Valid for 24 hours."
+      "resent": "Link sent to {{email}}. Valid for 24 hours.",
+      "addEmail": "Add another e-mail",
+      "add": "Add",
+      "addHint": "We send a confirmation link. The e-mail counts once it is confirmed.",
+      "added": "Confirmation link sent to {{email}}. Valid for 24 hours.",
+      "alreadyYours": "{{email}} is already on your account.",
+      "remove": "Remove",
+      "removeFor": "Remove {{email}}"
     }
   },
   "papers": {

@@ -142,6 +142,7 @@ const KNOWN_ERRORS = [
   'cannot_link',
   'email_in_use',
   'email_not_found',
+  'too_many_emails',
 ] as const;
 
 export type AccountErrorCode = (typeof KNOWN_ERRORS)[number] | 'generic';
@@ -260,6 +261,14 @@ export const requestRegistrationLink = (
 
 export const confirmRegistrationLink = (linkToken: string): Promise<unknown> =>
   request('POST', 'link-confirm', { body: { token: linkToken } });
+
+/** The person adds another address of theirs; it waits for its confirmation link (#437). `changed` is false when it was already theirs. */
+export const addOwnEmail = (token: string, email: string, eventSlug: string, locale: string): Promise<{ ok: true; changed: boolean }> =>
+  request('POST', 'email-add', { token, body: { email, eventSlug, locale } });
+
+/** Takes off an address that is still waiting for confirmation (#437). */
+export const removeOwnEmail = (token: string, email: string): Promise<unknown> =>
+  request('POST', 'email-remove', { token, body: { email } });
 
 /** Asks for the link that confirms an address kept on the account (#422). */
 export const requestEmailConfirm = (token: string, email: string, eventSlug: string, locale: string): Promise<unknown> =>

@@ -1,6 +1,6 @@
 # SIEAmB — Current Status
 
-> Last updated: 2026-12-06. Update this file whenever something meaningful changes.
+> Last updated: 2026-12-07. Update this file whenever something meaningful changes.
 > Decisions: `docs/adr/` (001 to 012). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
 > The long narrative this file had until 2026-11-17 is kept, word for word, at the end of HISTORY.md.
 
@@ -8,13 +8,22 @@
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
+**Release of 2026-12-07** (pull request #424, `3d94732`):
+
+- **Meus dados** (#369, pull request #421): `/<edition>/meus-dados` shows the account next to what was typed in the registration of the edition, each line that differs marked. A name spelled differently is taken into the account with one press; another e-mail or document sends the person to the organisers. Minha área points to it and no longer has the form. The lot of the registration is not shown (the server does not give it to the account yet).
+- **A second e-mail confirmed later** (#422, pull request #423, ADR-011 decision 3 amended): an address kept on an account and never confirmed gets a link of the site's own (single use, 24 hours, replaced by the next). Sent by itself at the join of two accounts, from Pessoas ("Enviar link de confirmação") and by the person from Meus dados ("Reenviar link", three an hour). New page `/<edition>/conta/confirmar-email`. The person does not add an address by themselves.
+- **Database:** backup `before-email-confirm-2026-12-07` taken and restored by the workflow; migration `20261207010000_email_confirm_link` (two nullable columns and a partial unique index on `user_emails`) rehearsed in a transaction, rolled back, then applied on `sieamb-prod` before the merge.
+- **Checked after:** `/version.json` at the merge commit; the public pages, Meus dados and the new page answer; the new actions refuse a visitor (401) and a made-up link (404). Not checked: the link used by hand on production, because no account there holds an unconfirmed second address.
+- **Earlier the same day:** Rodrigo pressed "Guardar o e-mail e remover a inscrição não paga" for the pair with two registrations; the audit line, the removed registration and the kept address were confirmed by reading production.
+- **Open:** #411 (e2e-preview never starts for a long branch name: keep branch slugs short), #418 (one card for three or more entries of one person, low priority).
+
 **Third and fourth releases, night of 2026-12-06** (pull requests #412 and #415), no migration in either:
 - #408: the panel's notice "Mesma pessoa com mais de um e-mail" is one block per person with one row per address, the account's first, and "Guardar na conta" as a button.
 - #413: in "Possíveis duplicados", when the account already has a registration and the other side is a second one without an account, the card offers "Guardar o e-mail e remover a inscrição não paga" (soft delete with a reason, address kept) when nothing was paid for it, and no button when it is paid, processing or decided. Found on a real pair on production.
 - #416: any confirmed e-mail of an account logs in and recovers the password, with the account's one password (ADR-011, decision 2 rewritten).
 - Checked after each: `/version.json` at the merge commit, pages answer, the new actions refuse a visitor. Each was tried on dev or on the preview with test accounts, later removed.
 - **Production data, through the panel, by Rodrigo:** the co-author listed under a second address had it kept in the account; the notice is empty now. #371 was closed: that case did not happen. **Still to do there:** the pair with two registrations that led to #413 (one click on its card).
-- **Open:** #369 "Meus dados", #411 (e2e-preview never starts for a long branch name: keep branch slugs short), #418 (one card for three or more entries of one person, low priority).
+- **Open then:** #369 "Meus dados" (released on 2026-12-07), #411, #418.
 
 **Second release of 2026-12-06** (pull request #405): a person has a list of e-mails (#377, ADR-011) and the panel has a "Possíveis duplicados" tab where an Administrador or the owner joins an account with a registration, or two accounts, with no undo (#370, ADR-012). Backup `before-user-emails-duplicates-2026-12-06` taken and restored by the workflow; migrations `20261206010000_user_emails` and `20261206020000_consolidate_accounts` rehearsed and applied on `sieamb-prod` before the merge. Checked after: `/version.json` at the merge commit, public pages and panel routes answer, the new action refuses a visitor, counts unchanged (23 accounts, 37 registrations, 31 payments, 6 papers), one primary address line per account, background job on time. The data was fixed later the same night (see above).
 
@@ -43,6 +52,8 @@ This table is the one place where the state of each part is kept; the README car
 | Notices in the site (bell) | Live since 2026-11-19 | Live |
 | A person's list of e-mails; "Guardar na conta" on the panel's notice | Live since 2026-12-06 | Live |
 | Panel: "Possíveis duplicados", joining entries of one person | Live since 2026-12-06 | Live |
+| Meus dados: the account next to the registration | Live since 2026-12-07 | Live |
+| Confirming a second e-mail later (link from the join, the panel and Meus dados) | Live since 2026-12-07 | Live |
 | Background job on time, every 10 minutes | Yes since 2026-11-19: the database starts it | Yes: the database starts it |
 | Review form, results, blind copy for reviewers, certificates, anais | Not built | Not built |
 

@@ -1,0 +1,99 @@
+name: E2E daily, every browser
+
+# The whole Playwright suite on the five browser projects against dev, once a day (#439).
+# Pull requests run only the smoke tests on Chromium (e2e-preview.yml), so this is where a
+# problem of another browser, or of a test that is not a smoke test, shows up.
+on:
+  schedule:
+    # 06:10 UTC, 03:10 in Brazil: nobody is testing on dev by hand.
+    - cron: '10 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  playwright-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.playwright.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - name: Read the Playwright version from the lockfile
+        id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+  browsers:
+    needs: playwright-version
+    name: e2e-nightly (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      # Chromium needs more shared memory than a container gets by default.
+      options: --ipc=host
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit, mobile, mobile-safari]
+    env:
+      # Firefox refuses to start as root in a home that is not root's.
+      HOME: /root
+      # Every test address of this job carries it, so the job removes its own data and nobody else's (#227, #248).
+      E2E_RUN_ID: n${{ github.run_id }}a${{ github.run_attempt }}p${{ strategy.job-index }}
+    steps:
+      # The tests of develop against what develop deployed.
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Playwright (${{ matrix.project }}) against dev
+        env:
+          BASE_URL: https://dev.sieamb.org
+          E2E_BYPASS_TOKEN: ${{ secrets.E2E_BYPASS_TOKEN }}
+          SUPABASE_DEV_URL: ${{ secrets.SUPABASE_DEV_URL }}
+          SUPABASE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DEV_SERVICE_ROLE_KEY }}
+        run: npm run test -w @sieamb/e2e -- --project=${{ matrix.project }}
+      - name: Remove this job's test data
+        if: always()
+        env:
+          SUPABASE_DEV_URL: ${{ secrets.SUPABASE_DEV_URL }}
+          SUPABASE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DEV_SERVICE_ROLE_KEY }}
+        run: npm run cleanup:run -w @sieamb/e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-nightly-${{ matrix.project }}
+          path: packages/e2e/playwright-report/
+          retention-days: 7
+
+  # Nobody watches a scheduled run: a failure becomes an issue, one at a time.
+  report:
+    needs: browsers
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue, or add to the one that is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Daily browser tests failed on dev"
+          open=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$REPO" --body "Failed again: $RUN"
+          else
+            gh issue create --repo "$REPO" --title "$title" --label bug --body "The daily run of the whole suite on every browser failed: $RUN. The reports are attached to the run."
+          fi

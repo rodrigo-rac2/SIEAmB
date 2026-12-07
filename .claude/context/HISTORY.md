@@ -2,6 +2,14 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-07 — Meus dados, a second e-mail confirmed later, release to production
+
+- **Meus dados** (#369, pull request #421) was built overnight while Rodrigo was away and merged on his word in the morning, with the docs of the night before (#419, pull request #420).
+- Rodrigo pressed the button for the pair with two registrations on production. Reading the audit log showed the registration removed and its address kept as confirmed. A first reading of "one of two e-mails unconfirmed" was a false alarm: the primary line never carries a confirmation date, the login service says it.
+- That raised the real gap: an address that comes from an account that never confirmed its e-mail is kept unconfirmed after a join, with no way to confirm it. Rodrigo approved a plan and it was built the same morning (#422, pull request #423): a link of the site's own, sent at the join, from Pessoas and from Meus dados. Keeping an address from the panel's notice now also confirms one the account held unconfirmed, instead of refusing it as in use.
+- **Release** (pull request #424, `3d94732`): backup, migration rehearsed and applied before the merge, production checked after. Issues #369, #419 and #422 closed by the merge.
+- This page and STATUS.md were updated through #425.
+
 ## 2026-12-06, night — The notice redrawn, a duplicate registration, login with any e-mail
 
 - **#408 (pull request #409, release #412):** Rodrigo found the notice of more than one e-mail hard to read on production. Redrawn as a block per person and a row per address; the server marks the account's address.

@@ -64,7 +64,12 @@ export const LIMITS = {
   profilePerUser: { window: HOUR, max: 20 },
   // The link that confirms a second address, asked for by the person (#422).
   emailConfirmPerAddress: { window: HOUR, max: 3 },
+  // Addresses the person adds to their own account (#437).
+  emailAddPerUser: { window: HOUR, max: 5 },
 } as const;
+
+/** How many addresses of one account can wait for confirmation at once (#437). */
+export const MAX_WAITING_EMAILS = 3;
 
 export const LINK_REQUEST_TTL_MS = 48 * HOUR * 1000;
 export const PASSWORD_MIN = 10;
@@ -694,6 +699,56 @@ async function requestEmailConfirm(request: Request, deps: AccountDeps): Promise
 }
 
 /**
+ * The person adds another address of theirs (#437). It is kept unconfirmed, which claims
+ * nothing, and its link is sent: the address counts once the link is used.
+ */
+async function addEmail(request: Request, deps: AccountDeps): Promise<Response> {
+  const auth = await authenticate(request, deps);
+  if ('response' in auth) return auth.response;
+  const { user } = auth;
+  const body = await readJsonObject(request);
+  const email = text(body.email, 200).toLowerCase();
+  if (!isEmail(email)) return json(400, { error: 'invalid_email' });
+  const holder = await deps.store.findEmailOwner(email);
+  if (holder === user.id) return json(200, { ok: true, changed: false });
+  // Two accounts of one person are joined by the organisers, not from here (ADR-012).
+  if (holder) return json(409, { error: 'email_in_use' });
+  const waiting = await deps.store.listUnconfirmedEmails(user.id);
+  // Already waiting: the button next to it sends the link again.
+  if (waiting.includes(email)) return json(200, { ok: true, changed: false });
+  if (waiting.length >= MAX_WAITING_EMAILS) return json(409, { error: 'too_many_emails' });
+  if (!(await allowed(deps, 'email-add', user.id, LIMITS.emailAddPerUser))) {
+    return json(429, { error: 'too_many_attempts' });
+  }
+  const event = await eventFor(deps, body.eventSlug);
+  if (!event) return json(404, { error: 'event_not_found' });
+  const now = deps.now();
+  if (!(await deps.store.addUnconfirmedEmail(user.id, email, now))) return json(200, { ok: true, changed: false });
+  const profile = await deps.store.getProfile(user.id);
+  const { token, hash } = newEmailConfirmToken();
+  await deps.store.setEmailConfirmToken(user.id, email, hash, now);
+  await send(deps, 'confirmEmail', email, text(body.locale, 10), {
+    firstName: profile?.fullName ? firstName(profile.fullName) : '',
+    eventName: event.name,
+    accountEmail: maskEmail(user.email),
+    url: emailConfirmUrl(deps.siteUrl, event.slug, token),
+  });
+  deps.log('account_email_added', {});
+  return json(202, { ok: true, changed: true });
+}
+
+/** The person takes off an address that is still waiting for confirmation, a typo for instance. One that counts stays (ADR-011, decision 7). */
+async function removeEmail(request: Request, deps: AccountDeps): Promise<Response> {
+  const auth = await authenticate(request, deps);
+  if ('response' in auth) return auth.response;
+  const body = await readJsonObject(request);
+  const email = text(body.email, 200).toLowerCase();
+  if (!(await deps.store.removeUnconfirmedEmail(auth.user.id, email))) return json(404, { error: 'email_not_found' });
+  deps.log('account_email_removed', {});
+  return json(200, { ok: true });
+}
+
+/**
  * The click on the link sent to the address. No login is asked: holding the token is the
  * proof that the person reads that inbox.
  */
@@ -766,6 +821,8 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   password: { POST: setPassword },
   'link-request': { POST: requestLink },
   'link-confirm': { POST: confirmLink },
+  'email-add': { POST: addEmail },
+  'email-remove': { POST: removeEmail },
   'email-confirm-request': { POST: requestEmailConfirm },
   'email-confirm': { POST: confirmEmail },
   'registration-check': { POST: checkRegistration },

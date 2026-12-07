@@ -158,6 +158,24 @@ export class FakeAccountStore implements AccountStore {
   async listUnconfirmedEmails(userId: string) {
     return (this.unconfirmedEmails.get(userId) ?? []).filter((e) => !e.confirmedAt).map((e) => e.email);
   }
+  async findEmailOwner(email: string) {
+    const address = email.toLowerCase();
+    for (const [id, profile] of this.profiles) if (profile.email.toLowerCase() === address) return id;
+    if (this.takenEmails.has(address)) return 'someone-else';
+    return this.findSecondaryEmailOwner(address);
+  }
+  async addUnconfirmedEmail(userId: string, email: string) {
+    const lines = this.unconfirmedEmails.get(userId) ?? [];
+    if (lines.some((e) => e.email === email.toLowerCase())) return false;
+    this.unconfirmedEmails.set(userId, [...lines, { email: email.toLowerCase() }]);
+    return true;
+  }
+  async removeUnconfirmedEmail(userId: string, email: string) {
+    const lines = this.unconfirmedEmails.get(userId) ?? [];
+    const kept = lines.filter((e) => e.confirmedAt || e.email !== email.toLowerCase());
+    this.unconfirmedEmails.set(userId, kept);
+    return kept.length < lines.length;
+  }
   async setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date) {
     const line = (this.unconfirmedEmails.get(userId) ?? []).find((e) => e.email === email.toLowerCase() && !e.confirmedAt);
     if (!line) return false;
