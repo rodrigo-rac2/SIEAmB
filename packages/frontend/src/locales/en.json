@@ -360,6 +360,14 @@
       "doneTitle": "Registration added to the account",
       "doneBody": "The registration and its payment now show in the account that asked for it."
     },
+    "emailConfirm": {
+      "title": "Confirm e-mail",
+      "doneTitle": "E-mail confirmed",
+      "alreadyTitle": "This e-mail was already confirmed",
+      "doneBody": "You can also log in with it, with the same password.",
+      "expired": "This link has expired. Ask for another one in My details.",
+      "inUse": "This e-mail already has an account. Contact the organisers."
+    },
     "area": {
       "title": "My area",
       "registrationTitle": "My registration",
@@ -381,7 +389,6 @@
       "payCta": "Pay the registration",
       "followPayment": "See the payment",
       "registeredOn": "registered on {{date}}",
-      "profileTitle": "My details",
       "country": "Country of the passport",
       "documentHint": "Enter the CPF or the passport. Once saved, only the organisers can change it.",
       "documentLockedHint": "To correct the document, contact the organisers.",
@@ -417,7 +424,9 @@
       "cpf_in_use": "CPF already registered with the e-mail {{email}}.",
       "cpf_in_use_plain": "CPF already registered to another account.",
       "passport_in_use": "Passport already registered with the e-mail {{email}}.",
-      "passport_in_use_plain": "Passport already registered to another account."
+      "passport_in_use_plain": "Passport already registered to another account.",
+      "email_in_use": "This e-mail already has an account. Contact the organisers.",
+      "email_not_found": "This e-mail is not waiting for confirmation."
     },
     "document": {
       "title": "Document",
@@ -425,6 +434,31 @@
       "confirm": "Check your document. Once saved, only the organisers can change it.",
       "missingTitle": "Enter your document",
       "missingBody": "It is required to send papers."
+    },
+    "data": {
+      "title": "My details",
+      "areaBody": "Name, e-mail, document and the data of your registration.",
+      "accountTitle": "Account",
+      "otherEmails": "Other e-mails",
+      "roles": "Roles in this edition",
+      "registrationTitle": "Registration in this edition",
+      "state": "Status",
+      "same": "The registration matches the account.",
+      "differs": "Differs from the account",
+      "differences": {
+        "name": "The name on the registration differs from the account.",
+        "email": "The registration was made with an e-mail that is not on the account.",
+        "document": "The document on the registration differs from the account."
+      },
+      "useName": "Use this name on the account",
+      "nameUsed": "Account name updated.",
+      "askOrganisers": "To correct it, contact the organisers.",
+      "contact": "Contact",
+      "found": "There is a registration with your document, made with another e-mail. Check it in My area.",
+      "unconfirmedEmails": "Waiting for confirmation",
+      "resend": "Send link again",
+      "resendFor": "Send link again to {{email}}",
+      "resent": "Link sent to {{email}}. Valid for 24 hours."
     }
   },
   "papers": {
@@ -541,7 +575,7 @@
       "coauthor_limit": "{{name}} is already co-author in {{max}} papers, the limit of the call.",
       "duplicate_title": "One of the authors already sent a paper with this title (no. {{number}}). Each paper must be sent only once.",
       "upload_failed": "The file could not be sent. Check your connection and try again.",
-      "document_required": "Enter your CPF or passport in My area to send papers.",
+      "document_required": "Enter your CPF or passport in My details to send papers.",
       "author_document_required": "Enter the CPF or the passport of {{name}}.",
       "author_invalid_cpf": "Invalid CPF for {{name}}.",
       "author_invalid_passport": "Invalid passport for {{name}}.",
@@ -551,7 +585,7 @@
     "count_one": "{{count}} paper",
     "count_other": "{{count}} papers",
     "readOnly": "only the sender can change it",
-    "documentMissing": "Enter your CPF or passport in My area to send and see papers.",
+    "documentMissing": "Enter your CPF or passport in My details to send and see papers.",
     "documentMissingCta": "Enter document",
     "waitingOtherDocument_one": "You are listed in {{count}} paper with another document. Ask the sender to correct it.",
     "waitingOtherDocument_other": "You are listed in {{count}} papers with another document. Ask the sender to correct it.",
@@ -714,7 +748,9 @@
       "added": "Role given. The person was told by e-mail.",
       "invited": "No account yet. The role is kept and the person was told by e-mail.",
       "waiting": "no account yet",
-      "nobody": "Nobody has this role."
+      "nobody": "Nobody has this role.",
+      "emailConfirmLink": "Send confirmation link",
+      "emailConfirmLinkFor": "Send confirmation link to {{email}}"
     },
     "requests": {
       "intro": "Requests to join to an account a registration made with another e-mail. Check with the person before approving.",

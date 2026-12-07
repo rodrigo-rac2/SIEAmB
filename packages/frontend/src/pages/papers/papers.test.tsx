@@ -940,7 +940,7 @@ describe('PaperFormPage, who each author is (ADR-010)', () => {
     ['author_other_email', { name: 'Ana Reis', maskedEmail: 'a•••@gmail.com' }, 'Ana Reis já tem cadastro com o e-mail a•••@gmail.com. Use esse e-mail.'],
     ['author_document_required', { name: 'Ana Reis' }, 'Informe o CPF ou o passaporte de Ana Reis.'],
     ['author_invalid_cpf', { name: 'Ana Reis' }, 'CPF de Ana Reis inválido.'],
-    ['document_required', {}, 'Informe seu CPF ou passaporte em Minha área para enviar trabalhos.'],
+    ['document_required', {}, 'Informe seu CPF ou passaporte em Meus dados para enviar trabalhos.'],
     ['duplicate_author', { name: 'Ana R.' }, 'Ana R. aparece mais de uma vez entre os autores.'],
   ])('explains %s from the server and stays on the form', async (error, extra, message) => {
     stubApi(ok({ save: { status: 409, body: { error, ...extra } } }));
@@ -959,8 +959,8 @@ describe('PaperFormPage, who each author is (ADR-010)', () => {
     const calls = stubApi(ok({ me: { body: { ...account(null).body, user: { ...account(null).body.user, documentMissing: true } } } }));
     mount(...NEW, <PaperFormPage />);
     const notice = await screen.findByTestId('document-missing');
-    expect(notice).toHaveTextContent('Informe seu CPF ou passaporte em Minha área para enviar trabalhos.');
-    expect(within(notice).getByRole('link', { name: 'Informar documento' })).toHaveAttribute('href', '/2027/minha-area#meus-dados');
+    expect(notice).toHaveTextContent('Informe seu CPF ou passaporte em Meus dados para enviar trabalhos.');
+    expect(within(notice).getByRole('link', { name: 'Informar documento' })).toHaveAttribute('href', '/2027/meus-dados');
     expect(screen.getByRole('button', SEND)).toBeDisabled();
     expect(posted(calls)).toEqual([]);
   });
@@ -1062,8 +1062,8 @@ describe('MyPapersPage, places that wait (ADR-010)', () => {
     stubApi({ mine: { body: mine({ documentMissing: true, waiting: { otherDocument: 2, otherEmail: [] } }) }, me: account(null) });
     mount(...LIST, <MyPapersPage />);
     const notice = await screen.findByTestId('document-missing');
-    expect(notice).toHaveTextContent('Informe seu CPF ou passaporte em Minha área para enviar e ver trabalhos.');
-    expect(within(notice).getByRole('link', { name: 'Informar documento' })).toHaveAttribute('href', '/2027/minha-area#meus-dados');
+    expect(notice).toHaveTextContent('Informe seu CPF ou passaporte em Meus dados para enviar e ver trabalhos.');
+    expect(within(notice).getByRole('link', { name: 'Informar documento' })).toHaveAttribute('href', '/2027/meus-dados');
     // No way to send, and no second notice about another document: giving one comes first.
     expect(screen.queryByRole('link', { name: 'Enviar trabalho' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('waiting-other-document')).not.toBeInTheDocument();

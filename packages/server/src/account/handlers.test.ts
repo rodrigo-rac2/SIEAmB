@@ -466,6 +466,76 @@ describe('me', () => {
     expect(data.suggestions).toEqual([]);
   });
 
+  describe('what the account and its registration say, side by side (#369)', () => {
+    const CPF_A = '52998224725';
+    const CPF_B = '11144477735';
+
+    it('gives what was typed in the form, and no difference when it is what the account says', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER).cpf = CPF_A;
+      // Case and accents are not a difference in a name.
+      store.addRegistration({ email: USER.email, fullName: 'MARIA CLARA DE SOUZA', cpf: CPF_A, institution: 'UFCG' });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.registrations[0]!.form).toEqual({
+        fullName: 'MARIA CLARA DE SOUZA',
+        email: USER.email,
+        cpf: CPF_A,
+        passport: null,
+        country: 'BR',
+        institution: 'UFCG',
+      });
+      expect(data.registrations[0]!.differences).toEqual([]);
+    });
+
+    it('points out a name spelled differently, another e-mail and another document', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER).cpf = CPF_A;
+      store.addRegistration({ email: 'antigo@outlook.com', userId: USER.id, fullName: 'Maria C. Souza', cpf: CPF_B });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.registrations[0]!.differences).toEqual(['name', 'email', 'document']);
+    });
+
+    it('another address of the account is not a difference, and is listed with the account (ADR-011)', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER);
+      store.otherEmails.set(USER.id, ['antigo@outlook.com']);
+      store.addRegistration({ email: 'antigo@outlook.com' });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.user.otherEmails).toEqual(['antigo@outlook.com']);
+      expect(data.registrations[0]!.differences).toEqual([]);
+    });
+
+    it('a document only one side has is not a difference; a passport is compared whatever its case', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      const profile = store.addProfile(USER);
+      profile.passport = 'ab123456';
+      profile.country = 'PT';
+      store.addRegistration({ email: USER.email, cpf: CPF_A, passport: 'AB123456', country: 'PT' });
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.registrations[0]!.differences).toEqual([]);
+      profile.passport = 'ZZ999999';
+      const again = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(again.registrations[0]!.differences).toEqual(['document']);
+    });
+
+    it('lists the roles by edition with the account, and keeps them out of where the panel opens', async () => {
+      const { deps, auth, store } = setup();
+      const token = auth.login(USER);
+      store.addProfile(USER);
+      store.panels = { platformAdmin: false, slugs: ['2027'], reviewing: [], roles: [{ eventSlug: '2027', role: 'ORGANIZER' }] };
+      const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(data.user.roles).toEqual([{ eventSlug: '2027', role: 'ORGANIZER' }]);
+      expect(data.panels).toEqual({ platformAdmin: false, slugs: ['2027'], reviewing: [] });
+      store.panels = { platformAdmin: false, slugs: [], reviewing: [] };
+      const none = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+      expect(none.user).toMatchObject({ roles: [], otherEmails: [] });
+    });
+  });
+
   it('never takes a registration that already belongs to another account', async () => {
     const { deps, auth, store } = setup();
     const token = auth.login(USER);
@@ -1327,5 +1397,160 @@ describe('logging in and recovering with another e-mail of the account (#416)', 
     expect(response.status).toBe(202);
     expect(sent.map((m) => m.to)).toEqual([OTHER]);
     expect(sent[0]!.text).toContain(`token_hash=recovery-for-${encodeURIComponent(USER.email)}&type=recovery`);
+  });
+});
+
+describe('a second address confirmed later (#422)', () => {
+  const OLD = 'antigo@outlook.com';
+  const DAY = 24 * 3600 * 1000;
+  const start = () => {
+    const ctx = setup();
+    ctx.store.addProfile(USER);
+    ctx.store.unconfirmedEmails.set(USER.id, [{ email: OLD }]);
+    return { ...ctx, token: ctx.auth.login(USER) };
+  };
+  const ask = (deps: AccountDeps, token: string | undefined, email = OLD) =>
+    handleAccount(call('POST', 'email-confirm-request', { token, body: { email, eventSlug: EVENT.slug, locale: 'pt-BR' } }), 'email-confirm-request', deps);
+  const use = (deps: AccountDeps, token: string) =>
+    handleAccount(call('POST', 'email-confirm', { body: { token, eventSlug: EVENT.slug, locale: 'pt-BR' } }), 'email-confirm', deps);
+  const tokenIn = (text: string) => decodeURIComponent(/confirmar-email\?t=([^\s"&<]+)/.exec(text)![1]!);
+
+  it('lists the address as unconfirmed, apart from the ones that count', async () => {
+    const { deps, token } = start();
+    const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(data.user.unconfirmedEmails).toEqual([OLD]);
+    expect(data.user.otherEmails).toEqual([]);
+  });
+
+  it('sends the link to that address only, with the login address masked, and keeps only its hash', async () => {
+    const { deps, token, sent, store } = start();
+    const response = await ask(deps, token);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(sent.map((m) => m.to)).toEqual([OLD]);
+    expect(sent[0]!.subject).toContain('Confirme este e-mail na sua conta');
+    expect(sent[0]!.text).toContain(maskEmail(USER.email));
+    expect(sent[0]!.text).not.toContain(USER.email);
+    const link = tokenIn(sent[0]!.text);
+    expect(sent[0]!.text).toContain(`https://dev.sieamb.org/${EVENT.slug}/conta/confirmar-email?t=`);
+    const line = store.unconfirmedEmails.get(USER.id)![0]!;
+    expect(line.tokenHash).toBe(sha256(link));
+    expect(line.tokenHash).not.toBe(link);
+  });
+
+  it('confirms with the link and no session: the address counts, and the login address is told', async () => {
+    const { deps, token, sent, store } = start();
+    await ask(deps, token);
+    const response = await use(deps, tokenIn(sent[0]!.text));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(await store.listEmails(USER.id)).toEqual([USER.email, OLD]);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([]);
+    expect(sent[1]!.to).toBe(USER.email);
+    expect(sent[1]!.subject).toContain('Um e-mail foi confirmado na sua conta');
+    expect(sent[1]!.text).toContain(OLD);
+    const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(data.user.otherEmails).toEqual([OLD]);
+    expect(data.user.unconfirmedEmails).toEqual([]);
+  });
+
+  it('brings the registration made with that address into the account once it is confirmed, not before', async () => {
+    const { deps, token, sent, store } = start();
+    store.addRegistration({ email: OLD });
+    const before = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(before.registrations).toEqual([]);
+    await ask(deps, token);
+    await use(deps, tokenIn(sent[0]!.text));
+    const after = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(after.registrations).toHaveLength(1);
+  });
+
+  it('says so when the link is used a second time, and tells nobody again', async () => {
+    const { deps, token, sent } = start();
+    await ask(deps, token);
+    const link = tokenIn(sent[0]!.text);
+    await use(deps, link);
+    const again = await use(deps, link);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ ok: true, already: true });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a new link cancels the one before', async () => {
+    const { deps, token, sent, store } = start();
+    await ask(deps, token);
+    await ask({ ...deps, now: () => new Date(NOW.getTime() + 60_000) }, token);
+    const [first, second] = [tokenIn(sent[0]!.text), tokenIn(sent[1]!.text)];
+    expect(first).not.toBe(second);
+    expect((await use(deps, first)).status).toBe(404);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([OLD]);
+    expect((await use(deps, second)).status).toBe(200);
+  });
+
+  it('refuses a link older than 24 hours, and one sent just inside them still works', async () => {
+    const { deps, token, sent, store } = start();
+    await ask(deps, token);
+    const link = tokenIn(sent[0]!.text);
+    const late = { ...deps, now: () => new Date(NOW.getTime() + DAY + 1000) };
+    const response = await use(late, link);
+    expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({ error: 'link_expired' });
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([OLD]);
+    const inTime = { ...deps, now: () => new Date(NOW.getTime() + DAY - 1000) };
+    expect((await use(inTime, link)).status).toBe(200);
+  });
+
+  it('refuses when someone else holds the address by now, and the account keeps it unconfirmed', async () => {
+    const { deps, token, sent, store } = start();
+    await ask(deps, token);
+    store.takenEmails.add(OLD);
+    const response = await use(deps, tokenIn(sent[0]!.text));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'email_in_use' });
+    expect(await store.listEmails(USER.id)).toEqual([USER.email]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('refuses a made-up link and an empty one', async () => {
+    const { deps } = start();
+    expect((await use(deps, 'x'.repeat(43))).status).toBe(404);
+    expect((await use(deps, '')).status).toBe(400);
+  });
+
+  it('asks for a session, and only sends for an unconfirmed address of that account', async () => {
+    const { deps, token, sent, store, auth } = start();
+    expect((await ask(deps, undefined)).status).toBe(401);
+    expect((await ask(deps, token, 'nunca@x.org')).status).toBe(404);
+    // The login address and one that already counts are not waiting for anything.
+    store.otherEmails.set(USER.id, ['conta@ufrn.br']);
+    expect((await ask(deps, token, USER.email)).status).toBe(404);
+    expect((await ask(deps, token, 'conta@ufrn.br')).status).toBe(404);
+    expect((await ask(deps, token, 'not-an-address')).status).toBe(400);
+    // Someone else's unconfirmed address is not theirs to ask for.
+    store.addProfile(OTHER_USER);
+    expect((await ask(deps, auth.login(OTHER_USER))).status).toBe(404);
+    expect(sent).toEqual([]);
+  });
+
+  it('sends at most three links an hour for one address', async () => {
+    const { deps, token, sent } = start();
+    // A minute apart: two e-mails of one kind to one address in the same instant are one e-mail.
+    for (let i = 0; i < LIMITS.emailConfirmPerAddress.max; i += 1) {
+      expect((await ask({ ...deps, now: () => new Date(NOW.getTime() + i * 60_000) }, token)).status).toBe(202);
+    }
+    const response = await ask(deps, token);
+    expect(response.status).toBe(429);
+    expect(sent).toHaveLength(LIMITS.emailConfirmPerAddress.max);
+  });
+
+  it('writes both e-mails in every language', () => {
+    for (const locale of EMAIL_LOCALES) {
+      for (const kind of ['confirmEmail', 'emailConfirmed'] as const) {
+        const mail = renderAccountEmail(kind, locale, { firstName: 'Ana', eventName: 'II SIEAmB', url: 'https://x.org/l', accountEmail: 'a•••@x.org' });
+        expect(mail.subject.length).toBeGreaterThan(10);
+        expect(mail.text).toContain('https://x.org/l');
+        expect(mail.text).toContain('a•••@x.org');
+      }
+    }
   });
 });

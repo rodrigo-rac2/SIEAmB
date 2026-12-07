@@ -394,7 +394,7 @@ test.describe('organisation panel @panel', () => {
     made.push(email);
     await createAccount(email, 'Pessoa Sem Papel E2E');
     await logIn(page, email);
-    await expect(page.getByLabel('Nome completo')).toBeVisible();
+    await expect(page.getByTestId('area-data')).toBeVisible();
     await expect(page.getByTestId('panel-link')).toHaveCount(0);
     await page.goto(`/${EVENT}/painel`);
     await expect(page.getByRole('heading', { name: /não encontrada/i })).toBeVisible();

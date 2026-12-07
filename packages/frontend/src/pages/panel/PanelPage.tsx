@@ -22,6 +22,7 @@ import {
   fetchAudiences,
   fetchPanelMembers,
   sendConfirmLink,
+  sendEmailConfirmLink,
   keepAccountEmail,
   fetchDuplicates,
   dismissDuplicate,
@@ -1006,6 +1007,7 @@ function AccountRow({
   onPasswordLink,
   onConfirmLink,
   onPasswordSet,
+  onEmailConfirmLink,
   onRemoveEmail,
 }: {
   account: PanelAccount;
@@ -1022,6 +1024,7 @@ function AccountRow({
   onPasswordLink: () => void;
   onConfirmLink: () => void;
   onPasswordSet: (password: string) => Promise<boolean>;
+  onEmailConfirmLink: (email: string) => void;
   onRemoveEmail: (email: string) => void;
 }) {
   const { t } = useTranslation();
@@ -1160,6 +1163,23 @@ function AccountRow({
                     </button>
                   </>
                 )}
+              </span>
+            ))}
+            {/* Kept on the account and never confirmed: the link can be sent again (#422). */}
+            {(account.unconfirmedEmails ?? []).map((other) => (
+              <span key={other} data-testid="account-unconfirmed-email">
+                <br />
+                <span className="panel__meta">{t('panel.people.otherEmail', { email: other })}</span>{' '}
+                <span className="panel__flag">{t('panel.people.unconfirmed')}</span>{' '}
+                <button
+                  className="account__button account__button--quiet"
+                  type="button"
+                  disabled={busy}
+                  aria-label={t('panel.people.emailConfirmLinkFor', { email: other })}
+                  onClick={() => onEmailConfirmLink(other)}
+                >
+                  {t('panel.people.emailConfirmLink')}
+                </button>
               </span>
             ))}
             {account.unconfirmed && (
@@ -1513,6 +1533,12 @@ function PeopleTab({ token, slug, message }: TabProps) {
                   void run(a.userId, async () => {
                     await sendConfirmLink(token, slug, a.userId);
                     return t('panel.people.passwordLinkSent', { email: a.email });
+                  })
+                }
+                onEmailConfirmLink={(email) =>
+                  void run(a.userId, async () => {
+                    await sendEmailConfirmLink(token, slug, a.userId, email);
+                    return t('panel.people.passwordLinkSent', { email });
                   })
                 }
                 onRemoveEmail={(email) =>

@@ -106,3 +106,51 @@
   padding: 0 var(--space-2);
   font-weight: 600;
 }
+
+/* What the site holds about the person, as label and value (#369). */
+.account__data {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.account__data dt {
+  color: var(--color-text-muted, #5a6470);
+}
+
+.account__data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account__data-differs {
+  font-weight: 600;
+}
+
+.account__data-flag {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--color-warning, #b26a00);
+}
+
+@media (max-width: 480px) {
+  .account__data {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+
+  .account__data dd {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Notices inside a card keep the same distance from each other, whatever element they are. */
+.account__card > .account__notice {
+  margin: var(--space-3) 0;
+}
+
+/* An address waiting for confirmation, with its button (#422). */
+.account__data-email + .account__data-email {
+  margin-top: 0.35rem;
+}

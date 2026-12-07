@@ -9,11 +9,13 @@ import {
   readDocument,
   type PersonDocument,
 } from '../core/document';
+import { normaliseName } from '../core/names';
 import { deliverOutboxJob, type OutboxStore } from '../core/outbox';
 import { emailLocale } from '../payments/emailTemplates';
 import { json, readJsonObject, type Log } from '../payments/http';
 import { firstName, isSendableEmail, type Mailer } from '../payments/notifications';
 import type { AuthGateway, AuthUser } from './auth';
+import { EMAIL_CONFIRM_TTL_MS, emailConfirmHash, emailConfirmUrl, newEmailConfirmToken } from './emailConfirm';
 import { maskEmail, renderAccountEmail, type AccountEmailKind } from './emails';
 import {
   DocumentInUseError,
@@ -60,6 +62,8 @@ export const LIMITS = {
   documentHintPerDocument: { window: DAY, max: 5 },
   linkPerUser: { window: DAY, max: 5 },
   profilePerUser: { window: HOUR, max: 20 },
+  // The link that confirms a second address, asked for by the person (#422).
+  emailConfirmPerAddress: { window: HOUR, max: 3 },
 } as const;
 
 export const LINK_REQUEST_TTL_MS = 48 * HOUR * 1000;
@@ -291,7 +295,7 @@ export async function authenticate(
 
 export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'CANCELLED';
 
-export function registrationState(registration: OwnRegistration): RegistrationState {
+export function registrationState(registration: Pick<OwnRegistration, 'manualStatus' | 'payments'>): RegistrationState {
   // What an administrator decided wins over the payment (#219).
   if (registration.manualStatus === 'CANCELLED') return 'CANCELLED';
   if (registration.manualStatus === 'CONFIRMED' || registration.manualStatus === 'EXEMPT') return 'PAID';
@@ -415,11 +419,17 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
     (m) => !m.userId && !addresses.includes(m.email) && !taken.has(m.eventSlug),
   );
 
+  const { roles = [], ...panels } = await deps.store.listPanels(user.id);
   return {
     // Where this person may open the organisation area.
-    panels: await deps.store.listPanels(user.id),
+    panels,
     user: {
       email: profile.email,
+      // The other addresses that are the person's (ADR-011), and what they are in each edition (#369).
+      otherEmails: addresses.filter((a) => a !== own),
+      // Kept on the account and never confirmed: they claim nothing until their link is used (#422).
+      unconfirmedEmails: await deps.store.listUnconfirmedEmails(user.id),
+      roles,
       fullName: profile.fullName,
       cpf: profile.cpf,
       passport: profile.passport,
@@ -445,6 +455,16 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
         category: r.category,
         modality: r.modality,
         createdAt: r.createdAt,
+        // What was typed in the form, and where it is not what the account says (#369).
+        form: {
+          fullName: r.fullName,
+          email: r.email,
+          cpf: r.cpf,
+          passport: r.passport,
+          country: r.country,
+          institution: r.institution,
+        },
+        differences: differencesOf(profile, addresses, r),
         state,
         amountCents: (paid ?? open)?.amountCents ?? null,
         // The pay link is only useful, and only handed out, while something is owed.
@@ -469,6 +489,22 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
       };
     }),
   };
+}
+
+export type RegistrationDifference = 'name' | 'email' | 'document';
+
+/**
+ * Where a registration says something else than the account it belongs to. A name counts as
+ * the same whatever its case and accents; a document only differs when both sides have one.
+ */
+function differencesOf(profile: Profile, addresses: string[], r: OwnRegistration): RegistrationDifference[] {
+  const found: RegistrationDifference[] = [];
+  if (normaliseName(r.fullName) !== normaliseName(profile.fullName)) found.push('name');
+  if (!addresses.includes(r.email.toLowerCase())) found.push('email');
+  const cpf = Boolean(profile.cpf && r.cpf && profile.cpf !== r.cpf);
+  const passport = Boolean(profile.passport && r.passport && profile.passport.toUpperCase() !== r.passport.toUpperCase());
+  if (cpf || passport) found.push('document');
+  return found;
 }
 
 async function me(request: Request, deps: AccountDeps): Promise<Response> {
@@ -628,6 +664,66 @@ async function confirmLink(request: Request, deps: AccountDeps): Promise<Respons
   return json(200, { ok: true });
 }
 
+// ───────────────────────────── A second address, confirmed later (#422) ─────────────────────────────
+
+/** The person asks for the link again, for an address kept on their account that was never confirmed. */
+async function requestEmailConfirm(request: Request, deps: AccountDeps): Promise<Response> {
+  const auth = await authenticate(request, deps);
+  if ('response' in auth) return auth.response;
+  const { user } = auth;
+  const body = await readJsonObject(request);
+  const email = text(body.email, 200).toLowerCase();
+  if (!isEmail(email)) return json(400, { error: 'invalid_email' });
+  if (!(await deps.store.listUnconfirmedEmails(user.id)).includes(email)) return json(404, { error: 'email_not_found' });
+  if (!(await allowed(deps, 'email-confirm', `${user.id}:${email}`, LIMITS.emailConfirmPerAddress))) {
+    return json(429, { error: 'too_many_attempts' });
+  }
+  const event = await eventFor(deps, body.eventSlug);
+  if (!event) return json(404, { error: 'event_not_found' });
+  const profile = await deps.store.getProfile(user.id);
+  const { token, hash } = newEmailConfirmToken();
+  if (!(await deps.store.setEmailConfirmToken(user.id, email, hash, deps.now()))) return json(404, { error: 'email_not_found' });
+  await send(deps, 'confirmEmail', email, text(body.locale, 10), {
+    firstName: profile?.fullName ? firstName(profile.fullName) : '',
+    eventName: event.name,
+    accountEmail: maskEmail(user.email),
+    url: emailConfirmUrl(deps.siteUrl, event.slug, token),
+  });
+  deps.log('account_email_confirm_requested', {});
+  return json(202, { ok: true });
+}
+
+/**
+ * The click on the link sent to the address. No login is asked: holding the token is the
+ * proof that the person reads that inbox.
+ */
+async function confirmEmail(request: Request, deps: AccountDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const token = text(body.token, 200);
+  if (!token) return json(400, { error: 'invalid_token' });
+  if (!(await allowed(deps, 'ip', clientIp(request), LIMITS.perIp))) {
+    return json(429, { error: 'too_many_attempts' });
+  }
+  const now = deps.now();
+  const result = await deps.store.confirmEmail(emailConfirmHash(token), new Date(now.getTime() - EMAIL_CONFIRM_TTL_MS), now);
+  if (!result) return json(404, { error: 'link_not_found' });
+  if (result === 'expired') return json(410, { error: 'link_expired' });
+  if (result === 'in_use') return json(409, { error: 'email_in_use' });
+  if (result.already) return json(200, { ok: true, already: true });
+  deps.log('account_email_confirmed', {});
+  // The account is told at the address it logs in with.
+  const [profile, event] = [await deps.store.getProfile(result.userId), await eventFor(deps, body.eventSlug)];
+  if (profile && event) {
+    await send(deps, 'emailConfirmed', profile.email, text(body.locale, 10), {
+      firstName: firstName(profile.fullName),
+      eventName: event.name,
+      accountEmail: result.email,
+      url: `${site(deps)}/${encodeURIComponent(event.slug)}/conta/entrar`,
+    });
+  }
+  return json(200, { ok: true });
+}
+
 // ───────────────────────────── Registration form: document already registered (#210) ─────────────────────────────
 
 /**
@@ -670,6 +766,8 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   password: { POST: setPassword },
   'link-request': { POST: requestLink },
   'link-confirm': { POST: confirmLink },
+  'email-confirm-request': { POST: requestEmailConfirm },
+  'email-confirm': { POST: confirmEmail },
   'registration-check': { POST: checkRegistration },
   notifications: { GET: notifications },
   'notifications-read': { POST: notificationsRead },

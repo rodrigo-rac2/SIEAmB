@@ -25,6 +25,14 @@ describe('listPanels', () => {
       platformAdmin: false,
       slugs: ['2027', '2025'],
       reviewing: ['2027', '2029'],
+      // Every role, by edition, as it is held (#369).
+      roles: [
+        { eventSlug: '2027', role: 'ADMIN' },
+        { eventSlug: '2027', role: 'ORGANIZER' },
+        { eventSlug: '2027', role: 'REVIEWER' },
+        { eventSlug: '2029', role: 'REVIEWER' },
+        { eventSlug: '2025', role: 'ORGANIZER' },
+      ],
     });
     // Only this person's roles are read.
     expect(asked.filter((p) => p.startsWith('event_members?'))).toEqual(['event_members?user_id=eq.user-1&select=role,event:events(slug)']);
@@ -34,17 +42,17 @@ describe('listPanels', () => {
     const { store } = storeWith((path) =>
       path.startsWith('users?') ? [{ is_platform_admin: false }] : [member('REVIEWER', '2027'), member('SOMETHING', '2027'), member('ADMIN', null)],
     );
-    expect(await store.listPanels('user-1')).toEqual({ platformAdmin: false, slugs: [], reviewing: ['2027'] });
+    expect(await store.listPanels('user-1')).toEqual({ platformAdmin: false, slugs: [], reviewing: ['2027'], roles: [{ eventSlug: '2027', role: 'REVIEWER' }] });
   });
 
   it('knows the owner, who has no role in any edition', async () => {
     const { store } = storeWith((path) => (path.startsWith('users?') ? [{ is_platform_admin: true }] : []));
-    expect(await store.listPanels('user-1')).toEqual({ platformAdmin: true, slugs: [], reviewing: [] });
+    expect(await store.listPanels('user-1')).toEqual({ platformAdmin: true, slugs: [], reviewing: [], roles: [] });
   });
 
   it('someone the users table does not know is nobody', async () => {
     const { store } = storeWith(() => []);
-    expect(await store.listPanels('user-1')).toEqual({ platformAdmin: false, slugs: [], reviewing: [] });
+    expect(await store.listPanels('user-1')).toEqual({ platformAdmin: false, slugs: [], reviewing: [], roles: [] });
   });
 });
 

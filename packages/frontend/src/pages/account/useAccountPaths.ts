@@ -12,6 +12,8 @@ export function useAccountPaths() {
     signup: `${base}/conta/criar`,
     recover: `${base}/conta/recuperar`,
     area: `${base}/minha-area`,
+    data: `${base}/meus-dados`,
+    contact: `${base}/contato`,
     register: `${base}/inscricoes/nova`,
     pay: (token: string) => `${base}/inscricoes/pagar?t=${token}`,
     payment: (id: string) => `${base}/inscricoes/pagamento?p=${id}`,

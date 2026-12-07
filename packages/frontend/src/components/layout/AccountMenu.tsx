@@ -91,6 +91,9 @@ export function AccountMenu({
           <Link to={`${base}/minha-area`}>{t('account.nav.myArea')}</Link>
         </li>
         <li>
+          <Link to={`${base}/meus-dados`}>{t('account.data.title')}</Link>
+        </li>
+        <li>
           <Link to={`${base}/meus-trabalhos`}>{t('papers.title')}</Link>
         </li>
         {reviewing && (

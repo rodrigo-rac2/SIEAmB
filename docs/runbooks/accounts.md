@@ -8,6 +8,7 @@
 - An **account** (`users`, with its login in Supabase Auth under the same id) is needed to send a paper. One account per CPF or passport.
 - A person has a **list of e-mails** (`user_emails`, ADR-011): the one they log in with (primary, the same as `users.email`) and any others that are theirs. A paper, a registration or a saved role under any address of the list is the person's. Any address of the list logs in and recovers the password, always with the account's one password (#416); the site's own e-mails go to the primary.
 - A registration is joined to an account by `pre_registrations.user_id`. The person asks for it in Minha área; the request goes to the registration's address or to the organisers (`registration_link_requests`, panel tab "Pedidos").
+- The person sees all of this in **Meus dados** (`/<edition>/meus-dados`, #369): the account (name and institution to change, e-mail and a saved document locked, other e-mails, roles in the edition) and, next to it, what was typed in the registration of the edition. A line of the registration that is not what the account says is marked: a name spelled differently can be taken into the account with one press; another e-mail or another document sends the person to the organisers, who fix it in the panel. Minha área keeps the registration, the payment and the question "is it yours?".
 - A sign-up that was started and not confirmed leaves a login without a confirmed e-mail, a `users` row without a document, and a row in `signup_documents`. It reserves nothing: the same document can still be used by another sign-up.
 
 ## First, read
@@ -56,6 +57,7 @@ The panel's "Possíveis duplicados" tab, for Administrador and the owner, lists 
 - **Namesakes:** "Não é a mesma pessoa" takes the pair off the list for the edition.
 - **A wrong join** is repaired by hand from the line in `audit_logs` (`account.consolidate` or `registration.consolidate`), which says what went away and what moved.
 - Both addresses get an e-mail saying the entries were joined and which address logs in.
+- **When the account that goes away never confirmed its e-mail**, that address is kept on the remaining account as not confirmed: it does not log in and brings nothing with it. It gets a confirmation link by itself at the join (valid 24 hours). To send it again: in Pessoas, "Enviar link de confirmação" next to the address marked "E-mail não confirmado" (`account-email-confirm-link`, #422), or the person presses "Reenviar link" in Meus dados. A new link cancels the one before. If the link answers that the e-mail already has an account, someone created one with it in the meantime: look under Possíveis duplicados.
 
 ## A registration under another address than the account
 

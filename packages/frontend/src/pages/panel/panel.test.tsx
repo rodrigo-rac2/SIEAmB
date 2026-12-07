@@ -232,7 +232,7 @@ describe('who sees the panel', () => {
     ] as const) {
       stubApi({ me: me({ platformAdmin: panels.platformAdmin, slugs: [...panels.slugs] }) });
       const view = mount('/2027/minha-area', <MyAreaPage />);
-      await screen.findByLabelText('Nome completo');
+      await screen.findByTestId('area-data');
       expect(Boolean(screen.queryByTestId('panel-link'))).toBe(shown);
       view.unmount();
     }
@@ -252,7 +252,7 @@ describe('who sees the panel', () => {
     for (const reviewing of [{ body: { submissions: [] } }, { status: 500, body: { error: 'server_error' } }]) {
       stubApi({ me, reviewing });
       const none = mount('/2027/minha-area', <MyAreaPage />);
-      await screen.findByLabelText('Nome completo');
+      await screen.findByTestId('area-data');
       expect(screen.queryByTestId('reviewing-link')).not.toBeInTheDocument();
       // A failure here is not the person's problem: the rest of the page is there, with no error.
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -1053,6 +1053,33 @@ describe('people tab', () => {
     await userEvent.click(within(pessoa).getByRole('button', { name: 'Sim, remover' }));
     expect(await screen.findByRole('status')).toHaveTextContent('pessoa@gmail.com removido da conta.');
     expect(calls.find((c) => c.url.endsWith('account-email-remove'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'pessoa@gmail.com' });
+  });
+
+  it('marks an e-mail the account never confirmed and sends its link at a click (#422)', async () => {
+    const data = members();
+    data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, otherEmails: ['pessoa@gmail.com'], unconfirmedEmails: ['antiga@outlook.com'] } : a));
+    const calls = stubApi({ members: data, 'account-email-confirm-link': { body: { ok: true, queued: true } } });
+    panel('people');
+    const pessoa = await row('Pessoa Comum');
+    const line = within(pessoa).getByTestId('account-unconfirmed-email');
+    expect(line).toHaveTextContent('Outro e-mail: antiga@outlook.com');
+    expect(line).toHaveTextContent('E-mail não confirmado');
+    // The confirmed one is not marked, and nobody else has such a line.
+    expect(within(pessoa).getByTestId('account-other-email')).not.toHaveTextContent('não confirmado');
+    expect(screen.getAllByTestId('account-unconfirmed-email')).toHaveLength(1);
+    await userEvent.click(within(line).getByRole('button', { name: 'Enviar link de confirmação a antiga@outlook.com' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('antiga@outlook.com');
+    expect(calls.find((c) => c.url.endsWith('account-email-confirm-link'))!.body).toEqual({ eventSlug: '2027', userId: 'u5', email: 'antiga@outlook.com' });
+  });
+
+  it('says so when that e-mail was confirmed in the meantime (#422)', async () => {
+    const data = members();
+    data.body.accounts = data.body.accounts.map((a) => (a.userId === 'u5' ? { ...a, unconfirmedEmails: ['antiga@outlook.com'] } : a));
+    stubApi({ members: data, 'account-email-confirm-link': { status: 409, body: { error: 'already_confirmed' } } });
+    panel('people');
+    const pessoa = await row('Pessoa Comum');
+    await userEvent.click(within(pessoa).getByRole('button', { name: 'Enviar link de confirmação a antiga@outlook.com' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esse e-mail já foi confirmado.');
   });
 
   it('an administrator is offered neither the e-mail, the CPF nor a typed password (#272)', async () => {

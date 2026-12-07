@@ -8,9 +8,11 @@ import { TopBar } from '../../components/layout/TopBar';
 import { AuthContext, type AuthState } from '../../contexts/AuthContext';
 import { EventProvider } from '../../contexts/EventContext';
 import { saveProfile, type Account } from '../../services/account';
+import { EmailConfirmPage } from './EmailConfirmPage';
 import { LinkPage } from './LinkPage';
 import { LoginPage, safeNext } from './LoginPage';
 import { MyAreaPage } from './MyAreaPage';
+import { MyDataPage } from './MyDataPage';
 import { PasswordPage } from './PasswordPage';
 import { rememberNext, takeNext } from './nextPage';
 import { SignupPage } from './SignupPage';
@@ -109,6 +111,15 @@ const registration = (over: Partial<Account['registrations'][number]> = {}) => (
   ...over,
 });
 
+const suggestion = (request: 'PENDING' | 'NEEDS_ORGANISER' | null = null) => ({
+  registrationId: 'reg-9',
+  eventSlug: '2027',
+  eventName: 'II SIEAmB',
+  maskedEmail: 'a•••@outlook.com',
+  createdAt: '2026-11-01T12:00:00.000Z',
+  request,
+});
+
 afterEach(() => {
   localStorage.clear();
   vi.unstubAllGlobals();
@@ -191,8 +202,9 @@ describe('top bar', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(button.getAttribute('aria-controls')!)).toBe(list());
     expect(items.getByRole('link', { name: 'Minha área' })).toHaveAttribute('href', '/2027/minha-area');
+    expect(items.getByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '/2027/meus-dados');
     expect(items.getByRole('link', { name: 'Meus trabalhos' })).toHaveAttribute('href', '/2027/meus-trabalhos');
-    expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minha área', 'Meus trabalhos', 'Sair']);
+    expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minha área', 'Meus dados', 'Meus trabalhos', 'Sair']);
     // A list of links, not an application menu: no menu roles that would promise arrow keys.
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
@@ -294,6 +306,7 @@ describe('top bar', () => {
     const items = await openMenu();
     expect(items.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       '/2027/minha-area',
+      '/2027/meus-dados',
       '/2027/meus-trabalhos',
       '/2027/avaliacoes',
       '/2027/painel',
@@ -312,7 +325,7 @@ describe('top bar', () => {
     const items = await openMenu();
     if (shown) {
       expect(items.getByTestId('topbar-reviewing')).toHaveAttribute('href', '/2027/avaliacoes');
-      expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minha área', 'Meus trabalhos', 'Trabalhos para avaliar', 'Sair']);
+      expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minha área', 'Meus dados', 'Meus trabalhos', 'Trabalhos para avaliar', 'Sair']);
     } else {
       expect(items.queryByTestId('topbar-reviewing')).not.toBeInTheDocument();
     }
@@ -342,6 +355,8 @@ describe('top bar', () => {
     await openMenu();
     await userEvent.tab();
     expect(screen.getByRole('link', { name: 'Minha área' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('link', { name: 'Meus dados' })).toHaveFocus();
     await userEvent.tab();
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Sair' })).toHaveFocus();
@@ -374,7 +389,7 @@ describe('top bar', () => {
       const link = items.getByTestId('topbar-panel');
       expect(link).toHaveTextContent('Painel da organização');
       expect(link).toHaveAttribute('href', '/2027/painel');
-      expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minha área', 'Meus trabalhos', 'Painel da organização', 'Sair']);
+      expect(items.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minha área', 'Meus dados', 'Meus trabalhos', 'Painel da organização', 'Sair']);
     } else {
       expect(items.queryByTestId('topbar-panel')).not.toBeInTheDocument();
     }
@@ -1015,15 +1030,6 @@ describe('MyAreaPage', () => {
     expect(screen.getByRole('heading', { name: 'Outras edições' })).toBeInTheDocument();
   });
 
-  const suggestion = (request: 'PENDING' | 'NEEDS_ORGANISER' | null = null) => ({
-    registrationId: 'reg-9',
-    eventSlug: '2027',
-    eventName: 'II SIEAmB',
-    maskedEmail: 'a•••@outlook.com',
-    createdAt: '2026-11-01T12:00:00.000Z',
-    request,
-  });
-
   it('asks "is it yours?" for a registration under another e-mail and sends the request on yes', async () => {
     let asked = false;
     const calls = stubApi({
@@ -1062,20 +1068,14 @@ describe('MyAreaPage', () => {
     expect(screen.queryByRole('button', { name: 'Sim, é minha' })).not.toBeInTheDocument();
   });
 
-  it('says "Processando…" on the card and the form while their request is on its way (#291)', async () => {
+  it('says "Processando…" on the card while their request is on its way (#291)', async () => {
     let releaseLink!: () => void;
     const linkGate = new Promise<void>((r) => (releaseLink = r));
-    let releaseSave!: () => void;
-    const saveGate = new Promise<void>((r) => (releaseSave = r));
     stubApi({
       me: { body: account({ suggestions: [suggestion(null)] }) },
       'link-request': async () => {
         await linkGate;
         return { status: 202, body: { ok: true, request: 'PENDING', maskedEmail: 'a•••@outlook.com' } };
-      },
-      profile: async () => {
-        await saveGate;
-        return { body: account() };
       },
     });
     mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
@@ -1086,20 +1086,241 @@ describe('MyAreaPage', () => {
     expect(within(card).getByRole('button', { name: 'Não tenho mais acesso a esse e-mail' })).toBeDisabled();
     releaseLink();
     await waitFor(() => expect(within(card).queryByTestId('processing')).not.toBeInTheDocument());
+  });
 
-    await userEvent.type(screen.getByLabelText('Instituição'), 'UFCG');
+  it('holds no form: the person\'s data is on a page of its own, one press away (#369)', async () => {
+    stubApi({ me: { body: account({ user: { ...account().user, documentMissing: true } }) } });
+    mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+    const card = await screen.findByTestId('area-data');
+    expect(within(card).getByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '/2027/meus-dados');
+    expect(screen.queryByLabelText('Nome completo')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument();
+    // An account from before documents were asked for is sent there too.
+    const notice = screen.getByTestId('document-missing');
+    expect(notice).toHaveTextContent('Informe seu documento');
+    expect(within(notice).getByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '/2027/meus-dados');
+  });
+
+  it('says the session ended when the server no longer accepts the token', async () => {
+    stubApi({ me: { status: 401, body: { error: 'not_logged_in' } } });
+    mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão terminou. Entre de novo.');
+  });
+
+  it('logs out from the button', async () => {
+    stubApi({ me: { body: account() } });
+    const state = auth(LOGGED_IN);
+    mount('/2027/minha-area', <MyAreaPage />, state);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    expect(state.signOut).toHaveBeenCalled();
+  });
+});
+
+const form = (over: Partial<NonNullable<Account['registrations'][number]['form']>> = {}) => ({
+  fullName: 'Maria Clara de Souza',
+  email: 'maria@ufcg.edu.br',
+  cpf: '52998224725',
+  passport: null,
+  country: 'BR',
+  institution: 'UFCG',
+  ...over,
+});
+
+describe('MyDataPage (#369)', () => {
+  const PAGE = ['/2027/meus-dados', <MyDataPage key="page" />] as const;
+
+  it('sends a logged-out visitor to the login, and back afterwards; waits for the stored session; is not there with accounts off', async () => {
+    const calls = stubApi({});
+    const first = mount(...PAGE);
+    expect(screen.getByTestId('where')).toHaveTextContent('/2027/conta/entrar?next=%2F2027%2Fmeus-dados');
+    first.unmount();
+    const second = mount(...PAGE, auth({ loading: true }));
+    expect(screen.queryByTestId('where')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Meus dados' })).toBeInTheDocument();
+    second.unmount();
+    mount(...PAGE, auth({ enabled: false }));
+    expect(await screen.findByText('Página não encontrada')).toBeInTheDocument();
+    expect(calls.filter((c) => c.url.includes('/account/'))).toEqual([]);
+  });
+
+  it('shows the account: e-mail locked, name and institution to change, and nothing more when there is nothing more', async () => {
+    stubApi({ me: { body: account() } });
+    mount(...PAGE, auth(LOGGED_IN));
+    expect(await screen.findByRole('heading', { name: 'Conta' })).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mail')).toHaveValue('maria@ufcg.edu.br');
+    expect(screen.getByLabelText('E-mail')).toBeDisabled();
+    expect(screen.getByLabelText('Nome completo')).toHaveValue('Maria Clara de Souza');
+    expect(screen.queryByTestId('account-extra')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Minha área' })).toHaveAttribute('href', '/2027/minha-area');
+  });
+
+  it('lists the other e-mails of the account and the roles of this edition only, each once', async () => {
+    const user = {
+      ...account().user,
+      otherEmails: ['maria.souza@gmail.com', 'mcs@usp.br'],
+      roles: [
+        { eventSlug: '2027', role: 'ORGANIZER' },
+        { eventSlug: '2027', role: 'REVIEWER' },
+        { eventSlug: '2027', role: 'REVIEWER' },
+        { eventSlug: '2025', role: 'ADMIN' },
+      ],
+    };
+    stubApi({ me: { body: account({ user }) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const extra = await screen.findByTestId('account-extra');
+    expect(extra).toHaveTextContent('Outros e-mailsmaria.souza@gmail.com, mcs@usp.br');
+    expect(extra).toHaveTextContent('Papéis nesta ediçãoOrganizador, Avaliador');
+    expect(extra).not.toHaveTextContent('Administrador');
+  });
+
+  it('shows what the registration says next to the account, and says so when the two agree', async () => {
+    stubApi({ me: { body: account({ registrations: [registration({ form: form(), differences: [], state: 'PAID' })] }) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const card = await screen.findByTestId('registration-data');
+    expect(screen.getByRole('heading', { name: 'Inscrição nesta edição' })).toBeInTheDocument();
+    const lines = [...card.querySelectorAll('dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling!.textContent}`);
+    expect(lines).toEqual([
+      'Nome completo: Maria Clara de Souza',
+      'E-mail: maria@ufcg.edu.br',
+      'Documento: 529.982.247-25',
+      'Instituição: UFCG',
+      'Categoria: Estudante de Pós-Graduação',
+      'Modalidade: Online',
+      'Situação: Inscrição confirmada',
+    ]);
+    expect(card).toHaveTextContent('Os dados da inscrição conferem com os da conta.');
+    expect(card.querySelector('[data-differs]')).toBeNull();
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows a passport with its country, and leaves out a line the form did not fill', async () => {
+    stubApi({ me: { body: account({ registrations: [registration({ form: form({ cpf: null, passport: 'AB123456', country: 'PT', institution: null }), differences: [] })] }) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const card = await screen.findByTestId('registration-data');
+    expect(card).toHaveTextContent('DocumentoAB123456 (PT)');
+    expect(within(card).queryByText('Instituição')).not.toBeInTheDocument();
+  });
+
+  it('a name spelled differently is pointed out, and one press takes it into the account', async () => {
+    const before = account({ registrations: [registration({ form: form({ fullName: 'Maria C. Souza' }), differences: ['name'] })] });
+    const after = account({
+      user: { ...before.user, fullName: 'Maria C. Souza' },
+      registrations: [registration({ form: form({ fullName: 'Maria C. Souza' }), differences: [] })],
+    });
+    const calls = stubApi({ me: { body: before }, profile: { body: after } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const card = await screen.findByTestId('registration-data');
+    expect(card.querySelector('[data-differs="name"]')).toHaveTextContent('Maria C. Souza Diferente da conta');
+    expect(card).not.toHaveTextContent('Os dados da inscrição conferem');
+    const notice = within(card).getByTestId('difference-name');
+    expect(notice).toHaveTextContent('O nome da inscrição é diferente do da conta.');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Usar este nome na conta' }));
+    // Only the name is sent, and the form above shows it without a reload.
+    await waitFor(() => expect(screen.getByLabelText('Nome completo')).toHaveValue('Maria C. Souza'));
+    expect(calls.find((c) => c.url.endsWith('profile'))).toMatchObject({ method: 'PUT', body: { fullName: 'Maria C. Souza' } });
+    expect(within(card).getByText('Nome da conta atualizado.')).toBeInTheDocument();
+    expect(within(card).queryByTestId('difference-name')).not.toBeInTheDocument();
+    expect(card.querySelector('[data-differs]')).toBeNull();
+  });
+
+  it('says why the name was not taken, keeps the offer, and says "Processando…" meanwhile', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    stubApi({
+      me: { body: account({ registrations: [registration({ form: form({ fullName: 'Ma' }), differences: ['name'] })] }) },
+      profile: async () => {
+        await gate;
+        return { status: 400, body: { error: 'invalid_name' } };
+      },
+    });
+    mount(...PAGE, auth(LOGGED_IN));
+    const card = await screen.findByTestId('registration-data');
+    const button = within(card).getByRole('button', { name: 'Usar este nome na conta' });
+    await userEvent.click(button);
+    expect(await within(card).findByTestId('processing')).toHaveTextContent('Processando…');
+    expect(button).toBeDisabled();
+    release();
+    expect(await within(card).findByRole('alert')).toBeInTheDocument();
+    expect(button).toBeEnabled();
+    expect(within(card).queryByText('Nome da conta atualizado.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Nome completo')).toHaveValue('Maria Clara de Souza');
+  });
+
+  it('another e-mail and another document cannot be fixed by the person: the organisers are pointed to, with no button', async () => {
+    stubApi({
+      me: { body: account({ registrations: [registration({ form: form({ email: 'antigo@outlook.com', cpf: '11144477735' }), differences: ['email', 'document'] })] }) },
+    });
+    mount(...PAGE, auth(LOGGED_IN));
+    const card = await screen.findByTestId('registration-data');
+    expect(card.querySelector('[data-differs="email"]')).toHaveTextContent('antigo@outlook.com');
+    expect(card.querySelector('[data-differs="document"]')).toHaveTextContent('111.444.777-35');
+    expect(card.querySelector('[data-differs="name"]')).toBeNull();
+    const email = within(card).getByTestId('difference-email');
+    expect(email).toHaveTextContent('A inscrição foi feita com um e-mail que não está na conta. Para corrigir, fale com a organização.');
+    expect(within(email).getByRole('link', { name: 'Contato' })).toHaveAttribute('href', '/2027/contato');
+    const document = within(card).getByTestId('difference-document');
+    expect(document).toHaveTextContent('O documento da inscrição é diferente do da conta. Para corrigir, fale com a organização.');
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('a registration of another edition is not shown; without one here, the form is offered', async () => {
+    stubApi({ me: { body: account({ registrations: [registration({ eventSlug: '2025', eventName: 'I SIEAmB', form: form(), differences: [] })] }) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const none = await screen.findByTestId('no-registration');
+    expect(none).toHaveTextContent('Você ainda não está inscrito nesta edição.');
+    expect(within(none).getByRole('link', { name: 'Fazer a inscrição' })).toHaveAttribute('href', '/2027/inscricoes/nova');
+    expect(screen.queryByTestId('registration-data')).not.toBeInTheDocument();
+  });
+
+  it('with a registration under another e-mail waiting for an answer, points to Minha área, where it is joined', async () => {
+    stubApi({ me: { body: account({ suggestions: [suggestion(null)] }) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const none = await screen.findByTestId('no-registration');
+    expect(none).toHaveTextContent('Há uma inscrição com o seu documento, feita com outro e-mail. Confira em Minha área.');
+    expect(none).not.toHaveTextContent('a•••@outlook.com');
+    expect(within(none).getByRole('link', { name: 'Minha área' })).toHaveAttribute('href', '/2027/minha-area');
+    expect(within(none).queryByRole('link', { name: 'Fazer a inscrição' })).not.toBeInTheDocument();
+  });
+
+  it('an older server that sends no form data still shows the registration, with nothing marked', async () => {
+    stubApi({ me: { body: account({ registrations: [registration()] }) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const card = await screen.findByTestId('registration-data');
+    expect([...card.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Categoria', 'Modalidade', 'Situação']);
+    expect(card).not.toHaveTextContent('conferem');
+  });
+
+  it('says the session ended when the server no longer accepts the token', async () => {
+    stubApi({ me: { status: 401, body: { error: 'not_logged_in' } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão terminou. Entre de novo.');
+    expect(screen.queryByLabelText('Nome completo')).not.toBeInTheDocument();
+  });
+
+  it('says "Processando…" on the form while it is saved (#291)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    stubApi({
+      me: { body: account() },
+      profile: async () => {
+        await gate;
+        return { body: account() };
+      },
+    });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.type(await screen.findByLabelText('Instituição'), 'UFCG');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    const form = screen.getByRole('button', { name: 'Salvar' }).closest('form')!;
-    expect(await within(form).findByTestId('processing')).toBeInTheDocument();
+    const element = screen.getByRole('button', { name: 'Salvar' }).closest('form')!;
+    expect(await within(element).findByTestId('processing')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
-    releaseSave();
+    release();
     await waitFor(() => expect(screen.queryByTestId('processing')).not.toBeInTheDocument());
   });
 
   it('saves the profile with a CPF, and then shows the document as locked', async () => {
     const saved = account({ user: { ...account().user, cpf: '52998224725', institution: 'UFCG', documentLocked: true, cpfLocked: true } });
     const calls = stubApi({ me: { body: account() }, profile: { body: saved } });
-    mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+    mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
     await userEvent.type(await screen.findByLabelText('Instituição'), 'UFCG');
     await userEvent.type(screen.getByLabelText('CPF'), '52998224725');
     expect(screen.getByLabelText('CPF')).toHaveValue('529.982.247-25');
@@ -1117,7 +1338,7 @@ describe('MyAreaPage', () => {
 
   it('shows why the profile was not saved', async () => {
     stubApi({ me: { body: account() }, profile: { status: 409, body: { error: 'document_in_use' } } });
-    mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+    mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
     await userEvent.type(await screen.findByLabelText('CPF'), '52998224725');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/já está em outra conta/);
@@ -1128,18 +1349,18 @@ describe('MyAreaPage', () => {
 
     it('an account from before is told its document is missing, with what waits for it filled in', async () => {
       stubApi({ me: { body: account({ user: { ...account().user, documentMissing: true, pendingDocument: { cpf: null, passport: 'AB123456', country: 'PT' } } }) } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       const notice = await screen.findByTestId('document-missing');
       expect(notice).toHaveTextContent('Informe seu documento');
-      expect(within(notice).getByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '#meus-dados');
-      expect(screen.getByRole('heading', { name: 'Meus dados' })).toHaveAttribute('id', 'meus-dados');
+      // Already on the page where it is given: nothing to follow.
+      expect(within(notice).queryByRole('link')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Passaporte')).toHaveValue('AB123456');
       expect(screen.getByRole('combobox', { name: 'País do passaporte' })).toHaveValue('PT');
     });
 
     it('an account with a document sees no such notice', async () => {
       stubApi({ me: { body: account({ user: { ...account().user, cpf: '52998224725', documentLocked: true, cpfLocked: true, documentMissing: false } }) } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       await screen.findByLabelText('CPF');
       expect(screen.queryByTestId('document-missing')).not.toBeInTheDocument();
     });
@@ -1148,7 +1369,7 @@ describe('MyAreaPage', () => {
       const before = account({ user: { ...account().user, cpf: '52998224725', documentLocked: true, cpfLocked: true } });
       const after = account({ user: { ...before.user, passport: 'AB123456', country: 'PT', passportLocked: true } });
       const calls = stubApi({ me: { body: before }, profile: { body: after } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       expect(await screen.findByLabelText('CPF')).toBeDisabled();
       expect(screen.getByLabelText('CPF')).toHaveValue('529.982.247-25');
       expect(screen.getByLabelText('Passaporte')).toBeEnabled();
@@ -1166,7 +1387,7 @@ describe('MyAreaPage', () => {
     it('someone with a passport sees it locked, with its country, and can add a CPF', async () => {
       const before = account({ user: { ...account().user, passport: 'AB123456', country: 'PT', documentLocked: true, passportLocked: true } });
       const calls = stubApi({ me: { body: before }, profile: { body: account({ user: { ...before.user, cpf: '52998224725', cpfLocked: true } }) } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       expect(await screen.findByLabelText('Passaporte')).toBeDisabled();
       expect(screen.getByRole('combobox', { name: 'País do passaporte' })).toHaveValue('PT');
       await userEvent.type(screen.getByLabelText('CPF'), '52998224725');
@@ -1181,7 +1402,7 @@ describe('MyAreaPage', () => {
       ['a passport that is too short', async () => { await userEvent.type(screen.getByLabelText('Passaporte'), 'A1'); await userEvent.selectOptions(screen.getByRole('combobox', { name: 'País do passaporte' }), 'Portugal'); }, 'Passaporte inválido.'],
     ])('refuses %s without calling the server', async (_name, type, message) => {
       const calls = stubApi({ me: { body: account() } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       await screen.findByLabelText('CPF');
       await type();
       await userEvent.click(screen.getByRole('button', SAVE));
@@ -1191,7 +1412,7 @@ describe('MyAreaPage', () => {
 
     it('says a document is already registered with the masked address the server gave', async () => {
       stubApi({ me: { body: account() }, profile: { status: 409, body: { error: 'passport_in_use', maskedEmail: 'j•••@uc.pt' } } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       await userEvent.type(await screen.findByLabelText('Passaporte'), 'AB123456');
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'País do passaporte' }), 'Portugal');
       await userEvent.click(screen.getByRole('button', SAVE));
@@ -1201,7 +1422,7 @@ describe('MyAreaPage', () => {
     it('saving only the name of an account without a document is allowed, and the notice stays', async () => {
       const missing = account({ user: { ...account().user, documentMissing: true } });
       const calls = stubApi({ me: { body: missing }, profile: { body: account({ user: { ...missing.user, fullName: 'Maria C. Souza' } }) } });
-      mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
+      mount('/2027/meus-dados', <MyDataPage />, auth(LOGGED_IN));
       const name = await screen.findByLabelText('Nome completo');
       await userEvent.clear(name);
       await userEvent.type(name, 'Maria C. Souza');
@@ -1210,20 +1431,6 @@ describe('MyAreaPage', () => {
       expect(calls.find((c) => c.url.endsWith('profile'))!.body).toEqual({ fullName: 'Maria C. Souza', institution: '' });
       expect(screen.getByTestId('document-missing')).toBeInTheDocument();
     });
-  });
-
-  it('says the session ended when the server no longer accepts the token', async () => {
-    stubApi({ me: { status: 401, body: { error: 'not_logged_in' } } });
-    mount('/2027/minha-area', <MyAreaPage />, auth(LOGGED_IN));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão terminou. Entre de novo.');
-  });
-
-  it('logs out from the button', async () => {
-    stubApi({ me: { body: account() } });
-    const state = auth(LOGGED_IN);
-    mount('/2027/minha-area', <MyAreaPage />, state);
-    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
-    expect(state.signOut).toHaveBeenCalled();
   });
 });
 
@@ -1409,5 +1616,90 @@ describe('RegistrationForm with accounts (#210)', () => {
     expect(screen.getByLabelText('CPF')).toHaveValue('529.982.247-25');
     expect(screen.getByLabelText('Instituição')).toHaveValue('UFCG');
     expect(screen.getByText('A inscrição usa o e-mail da sua conta.')).toBeInTheDocument();
+  });
+});
+
+describe('a second e-mail confirmed later (#422)', () => {
+  const PAGE = ['/2027/meus-dados', <MyDataPage key="page" />] as const;
+  const waiting = (emails: string[], otherEmails: string[] = []) => account({ user: { ...account().user, otherEmails, unconfirmedEmails: emails } });
+
+  it('lists the address as waiting for confirmation, apart from the e-mails that count', async () => {
+    stubApi({ me: { body: waiting(['antigo@outlook.com'], ['mcs@usp.br']) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const extra = await screen.findByTestId('account-extra');
+    expect(extra).toHaveTextContent('Outros e-mailsmcs@usp.br');
+    expect(extra).toHaveTextContent('Aguardando confirmação');
+    expect(within(extra).getAllByTestId('unconfirmed-email')).toHaveLength(1);
+    expect(within(extra).getByTestId('unconfirmed-email')).toHaveTextContent('antigo@outlook.com');
+  });
+
+  it('shows no such line when every e-mail is confirmed', async () => {
+    stubApi({ me: { body: waiting([], ['mcs@usp.br']) } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const extra = await screen.findByTestId('account-extra');
+    expect(extra).not.toHaveTextContent('Aguardando confirmação');
+    expect(screen.queryByTestId('unconfirmed-email')).not.toBeInTheDocument();
+  });
+
+  it('sends the link again for the address that was clicked, and says so', async () => {
+    const calls = stubApi({ me: { body: waiting(['antigo@outlook.com', 'outro@x.org']) }, 'email-confirm-request': { status: 202, body: { ok: true } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reenviar link a outro@x.org' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Link enviado a outro@x.org. Vale por 24 horas.');
+    const sent = calls.filter((c) => c.url.endsWith('email-confirm-request'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toEqual({ email: 'outro@x.org', eventSlug: '2027', locale: 'pt-BR' });
+    expect(sent[0]!.authorization).toBe('Bearer access-token-1');
+  });
+
+  it.each([
+    ['too_many_attempts', 429, /Muitas tentativas/],
+    ['email_not_found', 404, 'Este e-mail não está aguardando confirmação.'],
+  ])('explains %s and leaves the button to try again', async (error, status, message) => {
+    stubApi({ me: { body: waiting(['antigo@outlook.com']) }, 'email-confirm-request': { status, body: { error } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reenviar link a antigo@outlook.com' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: 'Reenviar link a antigo@outlook.com' })).toBeEnabled();
+    expect(screen.queryByText(/Link enviado/)).not.toBeInTheDocument();
+  });
+
+  describe('the page the link opens', () => {
+    it('confirms with the token of the link, once, with no session, and points to the login', async () => {
+      const calls = stubApi({ 'email-confirm': { body: { ok: true } } });
+      mount('/2027/conta/confirmar-email?t=email-one', <EmailConfirmPage />);
+      expect(await screen.findByRole('heading', { name: 'E-mail confirmado' })).toBeInTheDocument();
+      expect(calls).toEqual([expect.objectContaining({ method: 'POST', body: { token: 'email-one', eventSlug: '2027', locale: 'pt-BR' }, authorization: null })]);
+      expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/2027/conta/entrar');
+    });
+
+    it('says the e-mail was already confirmed for a link used before, and points a logged-in person to Meus dados', async () => {
+      stubApi({ 'email-confirm': { body: { ok: true, already: true } } });
+      mount('/2027/conta/confirmar-email?t=email-twice', <EmailConfirmPage />, auth(LOGGED_IN));
+      expect(await screen.findByRole('heading', { name: 'Este e-mail já estava confirmado' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Meus dados' })).toHaveAttribute('href', '/2027/meus-dados');
+    });
+
+    it.each([
+      ['link_expired', 410, 'Este link expirou. Peça outro em Meus dados.'],
+      ['link_not_found', 404, 'Este link não é válido.'],
+      ['email_in_use', 409, 'Este e-mail já tem uma conta. Fale com a organização.'],
+      ['too_many_attempts', 429, /Muitas tentativas/],
+    ])('explains %s', async (error, status, message) => {
+      stubApi({ 'email-confirm': { status, body: { error } } });
+      mount(`/2027/conta/confirmar-email?t=email-${error}`, <EmailConfirmPage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(screen.queryByTestId('email-confirmed')).not.toBeInTheDocument();
+    });
+
+    it('does not call the server without a token, and is not there with accounts off', async () => {
+      const calls = stubApi({});
+      const first = mount('/2027/conta/confirmar-email', <EmailConfirmPage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Este link não é válido.');
+      first.unmount();
+      mount('/2027/conta/confirmar-email?t=email-off', <EmailConfirmPage />, auth({ enabled: false }));
+      expect(await screen.findByText('Página não encontrada')).toBeInTheDocument();
+      expect(calls).toEqual([]);
+    });
   });
 });

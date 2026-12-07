@@ -192,6 +192,9 @@ model UserEmail {
   source      UserEmailSource @default(SIGNUP)
   createdAt   DateTime        @default(now()) @map("created_at")
   createdBy   String?         @map("created_by") @db.Uuid
+  // The link that confirms an address later (#422): the hash of its token and when it was sent.
+  confirmTokenHash String?   @map("confirm_token_hash")
+  confirmSentAt    DateTime? @map("confirm_sent_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
