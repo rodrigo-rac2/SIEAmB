@@ -754,7 +754,18 @@
       "sure": "¿Seguro? No se puede deshacer.",
       "continue": "Continuar",
       "yes": "Sí, unir",
-      "joined": "Unido en la cuenta {{email}}. Las dos direcciones fueron avisadas por correo."
+      "joined": "Unido en la cuenta {{email}}. Las dos direcciones fueron avisadas por correo.",
+      "both": {
+        "keepEmail": "Los dos lados tienen inscripción. La que no tiene cuenta no fue pagada.",
+        "manual": "Los dos lados tienen inscripción, y la que no tiene cuenta no se puede quitar desde aquí. Resuélvalo en la pestaña Inscripciones."
+      },
+      "keepEmail": "Guardar el correo y quitar la inscripción no pagada",
+      "previewRemoved": "La inscripción no pagada hecha con {{email}} se quita como duplicada. Sus recordatorios y su enlace de pago se detienen.",
+      "previewEmailKept": "El correo {{email}} se guarda en la cuenta.",
+      "canRestore": "La inscripción quitada se puede restaurar en la pestaña Inscripciones.",
+      "sureRemove": "¿Seguro?",
+      "yesRemove": "Sí, quitar",
+      "removed": "Inscripción duplicada quitada. La cuenta {{email}} fue avisada por correo."
     },
     "errors": {
       "generic": "Algo salió mal. Intente de nuevo en un momento.",
@@ -771,6 +782,8 @@
       "share_a_paper": "Los dos correos constan en el mismo trabajo. Corrija el trabajo primero.",
       "reviews_own_paper": "Un lado evalúa un trabajo del otro. Quite la evaluación primero.",
       "registration_taken": "Esa inscripción ya tiene cuenta.",
+      "not_a_second_registration": "La cuenta no tiene otra inscripción en esta edición. Una la inscripción a la cuenta.",
+      "registration_not_unpaid": "Esa inscripción tiene un pago o una decisión de la organización. Resuélvalo en la pestaña Inscripciones.",
       "owner_account": "La cuenta del dueño del sitio no se puede quitar.",
       "document_in_use": "Ese documento ya está en otra cuenta.",
       "weak_password": "Contraseña débil: use al menos 10 caracteres y no use el correo de la persona.",
