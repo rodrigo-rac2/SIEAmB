@@ -143,6 +143,12 @@ export interface AccountStore {
   findSecondaryEmailOwner(email: string): Promise<string | null>;
   /** Addresses kept on the account that were never confirmed (#422): they claim nothing until their link is used. */
   listUnconfirmedEmails(userId: string): Promise<string[]>;
+  /** The account for which this address counts, as its login or as a confirmed one (ADR-011); null when nobody's. */
+  findEmailOwner(email: string): Promise<string | null>;
+  /** Keeps an address the person typed themselves, unconfirmed (#437). False when the account already has that line. */
+  addUnconfirmedEmail(userId: string, email: string, now: Date): Promise<boolean>;
+  /** Takes off an address that is still waiting for confirmation; never one that counts. False when there was none. */
+  removeUnconfirmedEmail(userId: string, email: string): Promise<boolean>;
   /** Records a new confirmation link for an unconfirmed address, in place of the one before. False when the account has no such address. */
   setEmailConfirmToken(userId: string, email: string, tokenHash: string, now: Date): Promise<boolean>;
   /**

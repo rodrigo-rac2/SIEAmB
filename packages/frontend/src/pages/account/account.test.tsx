@@ -1703,3 +1703,87 @@ describe('a second e-mail confirmed later (#422)', () => {
     });
   });
 });
+
+describe('the person adds another e-mail in Meus dados (#437)', () => {
+  const PAGE = ['/2027/meus-dados', <MyDataPage key="page" />] as const;
+  const withEmails = (unconfirmedEmails: string[], otherEmails: string[] = []) => account({ user: { ...account().user, otherEmails, unconfirmedEmails } });
+  /** `me` answers with each state in turn, and stays on the last one. */
+  const inTurn = (...states: Account[]) => {
+    let i = 0;
+    return () => ({ body: states[Math.min(i++, states.length - 1)]! });
+  };
+
+  it('offers the form to an account with one e-mail, with the button off until something is typed', async () => {
+    stubApi({ me: { body: account() } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const form = await screen.findByTestId('email-add');
+    expect(within(form).getByLabelText('Adicionar outro e-mail')).toHaveValue('');
+    expect(within(form).getByRole('button', { name: 'Adicionar' })).toBeDisabled();
+    await userEvent.type(within(form).getByLabelText('Adicionar outro e-mail'), '   ');
+    expect(within(form).getByRole('button', { name: 'Adicionar' })).toBeDisabled();
+  });
+
+  it('adds the address, says the link was sent, lists it as waiting and empties the field', async () => {
+    const calls = stubApi({
+      me: inTurn(account(), withEmails(['nova@gmail.com'])),
+      'email-add': { status: 202, body: { ok: true, changed: true } },
+    });
+    mount(...PAGE, auth(LOGGED_IN));
+    const form = await screen.findByTestId('email-add');
+    await userEvent.type(within(form).getByLabelText('Adicionar outro e-mail'), ' nova@gmail.com ');
+    await userEvent.click(within(form).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(form).findByRole('status')).toHaveTextContent('Link de confirmação enviado a nova@gmail.com. Vale por 24 horas.');
+    expect(calls.find((c) => c.url.endsWith('email-add'))).toMatchObject({ body: { email: 'nova@gmail.com', eventSlug: '2027', locale: 'pt-BR' }, authorization: 'Bearer access-token-1' });
+    expect(screen.getByTestId('unconfirmed-email')).toHaveTextContent('nova@gmail.com');
+    expect(within(form).getByLabelText('Adicionar outro e-mail')).toHaveValue('');
+  });
+
+  it('says so when the address was already the person\'s, without promising a link', async () => {
+    stubApi({ me: { body: withEmails([], ['mcs@usp.br']) }, 'email-add': { body: { ok: true, changed: false } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const form = await screen.findByTestId('email-add');
+    await userEvent.type(within(form).getByLabelText('Adicionar outro e-mail'), 'mcs@usp.br');
+    await userEvent.click(within(form).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(form).findByRole('status')).toHaveTextContent('mcs@usp.br já está na sua conta.');
+    expect(form).not.toHaveTextContent('Link de confirmação enviado');
+  });
+
+  it.each([
+    ['email_in_use', 409, 'Este e-mail já tem uma conta. Fale com a organização.'],
+    ['too_many_emails', 409, 'Confirme ou remova um e-mail antes de adicionar outro.'],
+    ['too_many_attempts', 429, /Muitas tentativas/],
+    ['invalid_email', 400, /e-mail/i],
+  ])('explains %s and keeps what was typed', async (error, status, message) => {
+    stubApi({ me: { body: account() }, 'email-add': { status, body: { error } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    const form = await screen.findByTestId('email-add');
+    await userEvent.type(within(form).getByLabelText('Adicionar outro e-mail'), 'outra@x.org');
+    await userEvent.click(within(form).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent(message);
+    expect(within(form).getByLabelText('Adicionar outro e-mail')).toHaveValue('outra@x.org');
+    expect(within(form).queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('unconfirmed-email')).not.toBeInTheDocument();
+  });
+
+  it('removes an address that waits, and only that one', async () => {
+    const calls = stubApi({
+      me: inTurn(withEmails(['errado@gmial.com', 'certo@gmail.com'], ['mcs@usp.br']), withEmails(['certo@gmail.com'], ['mcs@usp.br'])),
+      'email-remove': { body: { ok: true } },
+    });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remover errado@gmial.com' }));
+    await waitFor(() => expect(screen.getAllByTestId('unconfirmed-email')).toHaveLength(1));
+    expect(screen.getByTestId('unconfirmed-email')).toHaveTextContent('certo@gmail.com');
+    expect(calls.find((c) => c.url.endsWith('email-remove'))!.body).toEqual({ email: 'errado@gmial.com' });
+    // An e-mail that counts has no such button: only the owner of the site takes it off.
+    expect(screen.queryByRole('button', { name: 'Remover mcs@usp.br' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the address and explains when it could not be removed', async () => {
+    stubApi({ me: { body: withEmails(['errado@gmial.com']) }, 'email-remove': { status: 404, body: { error: 'email_not_found' } } });
+    mount(...PAGE, auth(LOGGED_IN));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remover errado@gmial.com' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este e-mail não está aguardando confirmação.');
+    expect(screen.getByTestId('unconfirmed-email')).toHaveTextContent('errado@gmial.com');
+  });
+});

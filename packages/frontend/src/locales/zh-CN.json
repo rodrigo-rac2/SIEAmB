@@ -426,7 +426,8 @@
       "passport_in_use": "该护照已用邮箱 {{email}} 注册。",
       "passport_in_use_plain": "该护照已在另一个账户注册。",
       "email_in_use": "此邮箱已有账户。请联系组委会。",
-      "email_not_found": "此邮箱不在等待确认。"
+      "email_not_found": "此邮箱不在等待确认。",
+      "too_many_emails": "请先确认或移除一个邮箱，再添加新的。"
     },
     "document": {
       "title": "证件",
@@ -458,7 +459,14 @@
       "unconfirmedEmails": "等待确认",
       "resend": "重新发送链接",
       "resendFor": "重新发送链接至 {{email}}",
-      "resent": "链接已发送至 {{email}}，24 小时内有效。"
+      "resent": "链接已发送至 {{email}}，24 小时内有效。",
+      "addEmail": "添加其他邮箱",
+      "add": "添加",
+      "addHint": "我们会发送确认链接。邮箱确认后生效。",
+      "added": "确认链接已发送至 {{email}}，24 小时内有效。",
+      "alreadyYours": "{{email}} 已在您的账户中。",
+      "remove": "移除",
+      "removeFor": "移除 {{email}}"
     }
   },
   "papers": {

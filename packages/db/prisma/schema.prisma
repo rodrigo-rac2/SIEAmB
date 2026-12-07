@@ -177,6 +177,7 @@ enum UserEmailSource {
   SIGNUP // the address the account was created with, or the one the owner moved it to
   CONSOLIDATED // the address of an account that was joined to this one (#370)
   ADDED_BY_ADMIN // kept by an administrator, with the document matching
+  ADDED_BY_USER // typed by the person in Meus dados; counts once its link is used (#437)
 }
 
 // A person has a list of e-mails (ADR-011, #377). Exactly one is primary: the login address,

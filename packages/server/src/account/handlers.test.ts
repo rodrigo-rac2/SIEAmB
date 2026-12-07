@@ -4,6 +4,7 @@ import { deliverDueOutbox } from '../core/outbox';
 import { EMAIL_LOCALES } from '../payments/emailTemplates';
 import {
   LIMITS,
+  MAX_WAITING_EMAILS,
   PASSWORD_MIN,
   actionOf,
   clientIp,
@@ -1552,5 +1553,124 @@ describe('a second address confirmed later (#422)', () => {
         expect(mail.text).toContain('a•••@x.org');
       }
     }
+  });
+});
+
+describe('the person adds another e-mail to their own account (#437)', () => {
+  const NEW = 'maria.outra@gmail.com';
+  const start = () => {
+    const ctx = setup();
+    ctx.store.addProfile(USER);
+    return { ...ctx, token: ctx.auth.login(USER) };
+  };
+  const add = (deps: AccountDeps, token: string | undefined, email: string = NEW) =>
+    handleAccount(call('POST', 'email-add', { token, body: { email, eventSlug: EVENT.slug, locale: 'pt-BR' } }), 'email-add', deps);
+  const remove = (deps: AccountDeps, token: string | undefined, email: string = NEW) =>
+    handleAccount(call('POST', 'email-remove', { token, body: { email } }), 'email-remove', deps);
+  const use = (deps: AccountDeps, token: string) =>
+    handleAccount(call('POST', 'email-confirm', { body: { token, eventSlug: EVENT.slug } }), 'email-confirm', deps);
+  const tokenIn = (text: string) => decodeURIComponent(/confirmar-email\?t=([^\s"&<]+)/.exec(text)![1]!);
+  const at = (deps: AccountDeps, minutes: number): AccountDeps => ({ ...deps, now: () => new Date(NOW.getTime() + minutes * 60_000) });
+
+  it('keeps the address as waiting, sends its link to it, and it counts only after the link is used', async () => {
+    const { deps, token, sent, store } = start();
+    const response = await add(deps, token, '  Maria.Outra@GMAIL.com ');
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ ok: true, changed: true });
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([NEW]);
+    expect(await store.listEmails(USER.id)).toEqual([USER.email]);
+    expect(sent.map((m) => m.to)).toEqual([NEW]);
+    expect(sent[0]!.subject).toContain('Confirme este e-mail na sua conta');
+    expect(sent[0]!.text).not.toContain(USER.email);
+    expect((await use(deps, tokenIn(sent[0]!.text))).status).toBe(200);
+    expect(await store.listEmails(USER.id)).toEqual([USER.email, NEW]);
+  });
+
+  it('changes nothing for an address that is already the account\'s: the login one, one that counts, one already waiting', async () => {
+    const { deps, token, sent, store } = start();
+    store.otherEmails.set(USER.id, ['conta@ufrn.br']);
+    await add(deps, token);
+    for (const email of [USER.email, USER.email.toUpperCase(), 'conta@ufrn.br', NEW]) {
+      const response = await add(at(deps, 1), token, email);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true, changed: false });
+    }
+    expect(sent).toHaveLength(1);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([NEW]);
+  });
+
+  it('refuses an address that counts for someone else, as a login or as another e-mail, and mails nobody', async () => {
+    const { deps, token, sent, store } = start();
+    store.addProfile(OTHER_USER);
+    store.otherEmails.set(OTHER_USER.id, ['outra.segunda@x.org']);
+    for (const email of [OTHER_USER.email, 'outra.segunda@x.org']) {
+      const response = await add(deps, token, email);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: 'email_in_use' });
+    }
+    expect(sent).toEqual([]);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([]);
+  });
+
+  it('an address someone else only keeps unconfirmed is free to add: it claims nothing for them', async () => {
+    const { deps, token, store } = start();
+    store.addProfile(OTHER_USER);
+    store.unconfirmedEmails.set(OTHER_USER.id, [{ email: NEW }]);
+    expect((await add(deps, token)).status).toBe(202);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([NEW]);
+  });
+
+  it('refuses what is not an address, and asks for a session', async () => {
+    const { deps, token, sent } = start();
+    for (const email of ['', 'sem-arroba', 'a@b', 'dois@@x.org']) expect((await add(deps, token, email)).status).toBe(400);
+    expect((await add(deps, undefined)).status).toBe(401);
+    expect((await remove(deps, undefined)).status).toBe(401);
+    expect(sent).toEqual([]);
+  });
+
+  it('lets only so many addresses wait at once, and makes room when one is removed', async () => {
+    const { deps, token, store } = start();
+    for (let i = 0; i < MAX_WAITING_EMAILS; i += 1) expect((await add(at(deps, i), token, `espera${i}@x.org`)).status).toBe(202);
+    const full = await add(at(deps, 10), token);
+    expect(full.status).toBe(409);
+    expect(await full.json()).toEqual({ error: 'too_many_emails' });
+    expect((await remove(deps, token, 'espera0@x.org')).status).toBe(200);
+    expect((await add(at(deps, 11), token)).status).toBe(202);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual(['espera1@x.org', 'espera2@x.org', NEW]);
+  });
+
+  it('adds at most five addresses an hour, however many are removed in between', async () => {
+    const { deps, token, sent } = start();
+    for (let i = 0; i < LIMITS.emailAddPerUser.max; i += 1) {
+      expect((await add(at(deps, i), token, `volta${i}@x.org`)).status).toBe(202);
+      expect((await remove(deps, token, `volta${i}@x.org`)).status).toBe(200);
+    }
+    const response = await add(at(deps, 30), token);
+    expect(response.status).toBe(429);
+    expect(sent).toHaveLength(LIMITS.emailAddPerUser.max);
+  });
+
+  it('removes an address that waits, and its link stops working', async () => {
+    const { deps, token, sent, store } = start();
+    await add(deps, token);
+    const link = tokenIn(sent[0]!.text);
+    const response = await remove(deps, token, NEW.toUpperCase());
+    expect(await response.json()).toEqual({ ok: true });
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([]);
+    expect((await use(deps, link)).status).toBe(404);
+    expect(await store.listEmails(USER.id)).toEqual([USER.email]);
+  });
+
+  it('never removes an address that counts, the login one, or someone else\'s waiting one', async () => {
+    const { deps, token, store, auth } = start();
+    store.otherEmails.set(USER.id, ['conta@ufrn.br']);
+    await add(deps, token);
+    expect((await remove(deps, token, 'conta@ufrn.br')).status).toBe(404);
+    expect((await remove(deps, token, USER.email)).status).toBe(404);
+    expect((await remove(deps, token, 'nunca@x.org')).status).toBe(404);
+    store.addProfile(OTHER_USER);
+    expect((await remove(deps, auth.login(OTHER_USER))).status).toBe(404);
+    expect(await store.listEmails(USER.id)).toEqual([USER.email, 'conta@ufrn.br']);
+    expect(await store.listUnconfirmedEmails(USER.id)).toEqual([NEW]);
   });
 });
