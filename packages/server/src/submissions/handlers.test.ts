@@ -1999,3 +1999,96 @@ describe('whoever sent the paper is told when a co-author\'s document does not m
     expect((await body(response)).waiting).toEqual({ otherDocument: 1, otherEmail: [] });
   });
 });
+
+describe('a person has more than one e-mail (ADR-011, #377)', () => {
+  const ANA = { fullName: 'Ana Reis', email: 'ana@ufrn.br' };
+  // Her account is under the personal address; the university one is in her list.
+  const ana = { id: 'user-ana', email: 'ana.reis@gmail.com', emailConfirmed: true };
+  const mine = async (deps: SubmissionDeps, token: string) =>
+    body(await handleSubmissions(call('GET', 'mine', { token, query: '?eventSlug=2027' }), 'mine', deps));
+  const open = (deps: SubmissionDeps, token: string, action: 'one' | 'file', id: string) =>
+    handleSubmissions(call('GET', action, { token, query: `?eventSlug=2027&id=${id}` }), action, deps);
+  const start = async () => {
+    const ctx = await ready();
+    const first = await body(await ctx.save(paper({ coauthors: [{ ...ANA, cpf: SPARE_CPF }] })));
+    return { ...ctx, id: first.submission.id as string };
+  };
+
+  it('a paper that lists her second address is hers: shown, opened, counted, and nothing waits', async () => {
+    const { deps, store, auth, id } = await start();
+    store.addUser(ana, cpfOnly(SPARE_CPF), [ANA.email]);
+    const token = auth.login(ana, 'tok-ana');
+    const list = await mine(deps, token);
+    expect(list.submissions).toHaveLength(1);
+    expect(list.submissions[0]).toMatchObject({ position: 2, sentByMe: false, canEdit: false });
+    expect(list.waiting).toEqual({ otherDocument: 0, otherEmail: [] });
+    expect(list.limits).toMatchObject({ asMain: 0, asCoauthor: 1 });
+    expect((await open(deps, token, 'one', id)).status).toBe(200);
+    expect((await open(deps, token, 'file', id)).status).toBe(200);
+  });
+
+  it('without the address in her list the same paper stays hidden: the list is what opens it', async () => {
+    const { deps, store, auth, id } = await start();
+    store.addUser(ana, cpfOnly(SPARE_CPF));
+    const token = auth.login(ana, 'tok-ana');
+    expect((await mine(deps, token)).submissions).toEqual([]);
+    expect((await open(deps, token, 'one', id)).status).toBe(404);
+  });
+
+  it('her second address with another document in the line still waits: the address alone is not enough', async () => {
+    const { deps, store, auth, id } = await start();
+    store.addUser(ana, cpfOnly(cpfOf(70)), [ANA.email]);
+    const token = auth.login(ana, 'tok-ana');
+    const list = await mine(deps, token);
+    expect(list.submissions).toEqual([]);
+    expect(list.waiting).toEqual({ otherDocument: 1, otherEmail: [] });
+    expect((await open(deps, token, 'one', id)).status).toBe(404);
+  });
+
+  it('a line typed with her second address takes the document of her account, whatever was typed', async () => {
+    const { store, save } = await ready();
+    store.addUser(ana, cpfOnly(SPARE_CPF), [ANA.email]);
+    const response = await save(paper({ coauthors: [{ ...ANA, cpf: cpfOf(71) }] }));
+    expect(response.status).toBe(201);
+    expect(store.submissions[0]!.authors[1]).toMatchObject({ email: ANA.email, document: cpfOnly(SPARE_CPF) });
+    // The limits are asked for her by both addresses and her document.
+    expect(store.saves[0]!.check.identities[1]).toEqual({ emails: [ANA.email, ana.email], cpfs: [SPARE_CPF], passports: [] });
+  });
+
+  it('both of her addresses in one paper are the same person twice', async () => {
+    const { store, save } = await ready();
+    store.addUser(ana, cpfOnly(SPARE_CPF), [ANA.email]);
+    const response = await save(paper({ coauthors: [{ ...ANA }, { fullName: 'Ana R.', email: ana.email }] }));
+    expect(response.status).toBe(400);
+    expect(await body(response)).toEqual({ error: 'duplicate_author', name: 'Ana R.' });
+    expect(store.submissions).toEqual([]);
+  });
+
+  it('she sends a paper listing herself under the second address: she is listed, and it is hers', async () => {
+    const { deps, store, auth, files } = await ready();
+    store.addUser(ana, cpfOnly(SPARE_CPF), [ANA.email]);
+    const token = auth.login(ana, 'tok-ana');
+    const path = `2027/${ana.id}/3f2b8c1e-9a4d-4e7f-8b21-6c5d4e3f2a10.pdf`;
+    files.objects.set(path, await pdf(5));
+    const response = await handleSubmissions(call('POST', 'save', { token, body: paper({ authors: [{ ...ANA }], filePath: path }) }), 'save', deps);
+    expect(response.status).toBe(201);
+    expect((await body(response)).submission).toMatchObject({ position: 1, sentByMe: true });
+  });
+
+  it('typing her document under a third address still says which address to use, and it is not one of hers', async () => {
+    const { store, save } = await ready();
+    store.addUser(ana, cpfOnly(SPARE_CPF), [ANA.email]);
+    const response = await save(paper({ coauthors: [{ fullName: 'Ana Reis', email: 'ana@outra.org', cpf: SPARE_CPF }] }));
+    expect(response.status).toBe(409);
+    expect(await body(response)).toEqual({ error: 'author_other_email', name: 'Ana Reis', maskedEmail: maskEmail(ana.email) });
+  });
+
+  it('asked by address, her second one is known to have a document; her own addresses are never "known" to herself', async () => {
+    const { deps, store, auth, tokens } = await ready();
+    store.addUser(ana, cpfOnly(SPARE_CPF), [ANA.email]);
+    const ask = async (token: string, email: string) =>
+      (await (await handleSubmissions(call('GET', 'people', { token, query: `?eventSlug=2027&email=${encodeURIComponent(email)}` }), 'people', deps)).json()) as { known: boolean };
+    expect(await ask(tokens.main, ANA.email)).toEqual({ known: true });
+    expect(await ask(auth.login(ana, 'tok-ana'), ANA.email)).toEqual({ known: false });
+  });
+});

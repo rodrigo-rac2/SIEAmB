@@ -6,18 +6,19 @@
 
 - A **registration** (`pre_registrations`) is the form a participant fills in. It has its own e-mail and document and needs no account.
 - An **account** (`users`, with its login in Supabase Auth under the same id) is needed to send a paper. One account per CPF or passport.
+- A person has a **list of e-mails** (`user_emails`, ADR-011): the one they log in with (primary, the same as `users.email`) and any others that are theirs. A paper, a registration or a saved role under any address of the list is the person's. Login, recovery and the site's e-mails use the primary only.
 - A registration is joined to an account by `pre_registrations.user_id`. The person asks for it in Minha área; the request goes to the registration's address or to the organisers (`registration_link_requests`, panel tab "Pedidos").
 - A sign-up that was started and not confirmed leaves a login without a confirmed e-mail, a `users` row without a document, and a row in `signup_documents`. It reserves nothing: the same document can still be used by another sign-up.
 
 ## First, read
 
-For the address or the document the person gave, look at: the login in Supabase Auth (confirmed? last sign-in?), `users`, `signup_documents`, `pre_registrations`, `submission_authors`, and `registration_link_requests`. Write down what each shows before changing anything. People often solve half of it themselves between writing and being answered.
+For the address or the document the person gave, look at: the login in Supabase Auth (confirmed? last sign-in?), `users`, `user_emails`, `signup_documents`, `pre_registrations`, `submission_authors`, and `registration_link_requests`. Write down what each shows before changing anything. People often solve half of it themselves between writing and being answered.
 
 ## Changing the e-mail of an account
 
 In the panel, "Pessoas e papéis", as the owner: edit the person and save the new address. This is the action `account-update`, and it:
 
-1. refuses an address another account has (`email_in_use`), or one that is already another author of one of the person's papers (`email_in_paper`);
+1. refuses an address another account has, as its login or in its list (`email_in_use`), or one that is already another author of one of the person's papers (`email_in_paper`);
 2. changes the login, already confirmed, so the person is not sent a link, and keeps the password;
 3. changes `users.email`;
 4. moves the person's author lines in papers to the new address;
@@ -34,9 +35,18 @@ Done by hand it is the same five steps in the same order, undoing step 2 if step
 - If they have since created a confirmed account with another address, the unconfirmed one is a leftover. It blocks nothing. To remove it (owner, by hand): confirm it has no confirmed e-mail, no sign-in, no document, no papers and no roles; delete its `signup_documents` row, the login in Supabase Auth, and the `users` row.
 - If the address they want is held by such a leftover, remove the leftover first, then change the e-mail.
 
+## The same person under more than one e-mail
+
+The papers tab shows administrators "Mesma pessoa com mais de um e-mail": one document listed under more than one address. The limits already count them as one, but a paper that lists an address the account does not have stays hidden from the person.
+
+- **The address has no account of its own:** "Guardar na conta" on the notice (`account-email-add`, Administrador or owner). The server accepts it only when a standing paper or a live registration of the edition lists the address with the account's document. The address joins the person's list as confirmed, the audit line is written and the person is told at the address they log in with. The paper shows up for them at once; a registration or a saved role under that address is joined at their next log-in.
+- **Taking an address off the list:** the owner only, "Remover" next to the address in Pessoas (`account-email-remove`). Nothing else is undone: a registration already joined stays joined.
+- **Making an address of the list the login:** the owner changes the e-mail of the account to it, as above. The address left behind is dropped from the list.
+- **The address has an account of its own:** nothing is offered here. That is two accounts of one person (#370).
+
 ## A registration under another address than the account
 
-The person asks to join them in Minha área; a confirmation link goes to the registration's address and expires. If they no longer read that address, the request appears in the panel under "Pedidos" for an Administrador to decide. The open work on this is in #369, #370, #371 and #377.
+The person asks to join them in Minha área; a confirmation link goes to the registration's address and expires. If they no longer read that address, the request appears in the panel under "Pedidos" for an Administrador to decide. If the registration's address is one the person really has, keeping it in the account's list (above) joins the registration at the next log-in, with no request. The open work on this is in #369, #370 and #371.
 
 ## A wrong CPF or passport
 

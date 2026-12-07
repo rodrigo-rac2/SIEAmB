@@ -185,7 +185,9 @@ async function signup(request: Request, deps: AccountDeps): Promise<Response> {
   const next = nextPath(body.next, event?.slug);
   const onward = next ? `&next=${encodeURIComponent(next)}` : '';
   try {
-    const start = await deps.auth.startSignup(email, fullName);
+    // An address that is already in someone's list is theirs (ADR-011): no second account is
+    // made of it, and the mailbox is told the same as for an address already in use.
+    const start = (await deps.store.findSecondaryEmailOwner(email)) ? { kind: 'exists' as const } : await deps.auth.startSignup(email, fullName);
     if (start.kind === 'link') {
       // The document waits for whoever confirms the address, who will see it and may correct
       // it before it is theirs. Until then it reserves nothing.
@@ -361,8 +363,13 @@ async function writeProfile(
 async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<string, unknown>> {
   // A registration made with this confirmed address is the person's own, and so is a
   // role that was given to the address before it had an account (#219).
-  await deps.store.linkRegistrationsByEmail(user.id, user.email);
-  await deps.store.applyRoleInvites(user.id, user.email);
+  // The same for every other address that is the person's (ADR-011).
+  const own = user.email.toLowerCase();
+  const addresses = [own, ...(await deps.store.listEmails(user.id)).filter((e) => e !== own)];
+  for (const address of addresses) {
+    await deps.store.linkRegistrationsByEmail(user.id, address);
+    await deps.store.applyRoleInvites(user.id, address);
+  }
   const profile = await deps.store.getProfile(user.id);
   if (!profile) throw new Error('account_profile_missing');
   const registrations = await deps.store.listRegistrations(user.id);
@@ -374,7 +381,7 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
   const requests = await deps.store.listLinkRequests(user.id);
   const now = deps.now().getTime();
   const matches = (await deps.store.findRegistrationsByDocument(documentOf(profile))).filter(
-    (m) => !m.userId && m.email !== user.email && !taken.has(m.eventSlug),
+    (m) => !m.userId && !addresses.includes(m.email) && !taken.has(m.eventSlug),
   );
 
   return {

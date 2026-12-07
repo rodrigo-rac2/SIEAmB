@@ -33,6 +33,8 @@ His decisions (2026-11-19): CPF or passport with its country at sign-up, both al
 
 ## Consequences
 
+- Since 2026-12-06 a person has a list of e-mails (ADR-011): "the e-mail" in decisions 7 to 9 means any address of the account's list that counts.
+
 - A made-up CPF with valid check digits cannot be told from a real one: nothing here asks the Receita. The rules make getting around the limits a deliberate lie about a document, they do not prove identity.
 - Someone can list another person's CPF in a paper under some other address and use up that person's places, as was already possible by e-mail. Minha área shows a person how many papers list them under another address, so they can see it and ask the organisers.
 - Passport registrations made on production before this have country BR, because the form never asked. They are read as "country not known" and matched by hand.

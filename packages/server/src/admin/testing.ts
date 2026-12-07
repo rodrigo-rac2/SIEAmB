@@ -44,7 +44,7 @@ export class FakeAdminStore implements AdminStore {
     { eventId: EVENT.id, userId: REVIEWER.id, email: REVIEWER.email, fullName: 'Avaliador Um', role: 'REVIEWER' },
   ];
   invites: (Invite & { eventId: string })[] = [];
-  users: { id: string; email: string; fullName: string; institution?: string | null; cpf?: string | null; passport?: string | null; country?: string; owner?: boolean }[] = [
+  users: { id: string; email: string; otherEmails?: string[]; fullName: string; institution?: string | null; cpf?: string | null; passport?: string | null; country?: string; owner?: boolean }[] = [
     { id: ADMIN.id, email: ADMIN.email, fullName: 'Najara Escarião' },
     { id: ORGANISER.id, email: ORGANISER.email, fullName: 'Viviane Farias' },
     { id: REVIEWER.id, email: REVIEWER.email, fullName: 'Avaliador Um' },
@@ -54,6 +54,7 @@ export class FakeAdminStore implements AdminStore {
   private account = (u: FakeAdminStore['users'][number]): Account => ({
     id: u.id,
     email: u.email,
+    otherEmails: [...(u.otherEmails ?? [])],
     fullName: u.fullName,
     institution: u.institution ?? null,
     cpf: u.cpf ?? null,
@@ -74,14 +75,28 @@ export class FakeAdminStore implements AdminStore {
       (u) =>
         u.id !== id &&
         ((patch.cpf && u.cpf === patch.cpf) ||
-          (patch.email && u.email === patch.email) ||
+          (patch.email && (u.email === patch.email || (u.otherEmails ?? []).includes(patch.email))) ||
           (patch.passport && u.passport === patch.passport && u.country === patch.country)),
     );
     if (taken) throw new AccountConflictError();
     Object.assign(user, patch);
+    // As the database does: an address of the person's list that becomes the login leaves the list.
+    if (patch.email) user.otherEmails = (user.otherEmails ?? []).filter((e) => e !== patch.email);
     if (patch.passport === null) delete user.country;
     // The people lists read the name from the account, as the real one does with its join.
     for (const member of this.members) if (member.userId === id) Object.assign(member, { fullName: user.fullName, email: user.email });
+  }
+  private holder = (email: string) => this.users.find((u) => u.email === email || (u.otherEmails ?? []).includes(email));
+  async addEmail(userId: string, email: string) {
+    if (this.holder(email)) throw new AccountConflictError();
+    const user = this.users.find((u) => u.id === userId)!;
+    user.otherEmails = [...(user.otherEmails ?? []), email];
+  }
+  async removeEmail(userId: string, email: string) {
+    const user = this.users.find((u) => u.id === userId);
+    if (!user || !(user.otherEmails ?? []).includes(email)) return false;
+    user.otherEmails = user.otherEmails!.filter((e) => e !== email);
+    return true;
   }
   async shareAPaper(emailA: string, emailB: string) {
     return emailA !== emailB && this.submissions.some((s) => s.authors.some((a) => a.email === emailA) && s.authors.some((a) => a.email === emailB));
@@ -197,7 +212,7 @@ export class FakeAdminStore implements AdminStore {
     return this.invites.filter((i) => i.eventId === eventId).map(({ eventId: _e, ...i }) => i);
   }
   async findUserByEmail(email: string) {
-    return this.users.find((u) => u.email === email) ?? null;
+    return this.holder(email) ?? null;
   }
   async addMember(eventId: string, userId: string, role: MemberRole) {
     if (this.members.some((m) => m.eventId === eventId && m.userId === userId && m.role === role)) return;
@@ -237,7 +252,7 @@ export class FakeAdminStore implements AdminStore {
     return eventId === EVENT.id ? this.groups : { registered: [], authors: [], reviewers: [], organisers: [] };
   }
   async findAccounts(emails: string[]) {
-    return this.users.filter((u) => emails.includes(u.email)).map((u) => ({ id: u.id, email: u.email }));
+    return this.users.filter((u) => [u.email, ...(u.otherEmails ?? [])].some((e) => emails.includes(e))).map((u) => ({ id: u.id, email: u.email }));
   }
   async insertAnnouncement(input: { eventId: string; senderId: string; audience: Audience; subject: string; body: string; recipients: string[]; now: Date }) {
     seq += 1;

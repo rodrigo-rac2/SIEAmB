@@ -24,7 +24,10 @@ export interface StoredAuthor extends Author {
 /** An account as far as telling who a person is goes. */
 export interface AccountRef {
   id: string;
+  /** The address the account logs in with. */
   email: string;
+  /** Every address of the person that counts (ADR-011), lower case, the login address first. */
+  emails: string[];
   document: PersonDocument;
 }
 
@@ -120,7 +123,10 @@ export interface SubmissionStore {
   isOrganiser(eventId: string, userId: string): Promise<boolean>;
   /** An administrator of the edition (or of the platform): the only staff who change or withdraw a paper (#265). */
   isAdmin(eventId: string, userId: string): Promise<boolean>;
-  /** Accounts among the given addresses, with their documents. */
+  /**
+   * Accounts that hold any of the given addresses, as the one they log in with or as another
+   * address of theirs that counts (ADR-011), with their documents.
+   */
   findAccountsByEmail(emails: string[]): Promise<AccountRef[]>;
   /** Accounts that hold any of these documents (a CPF, or a passport with its country). */
   findAccountsByDocument(documents: PersonDocument[]): Promise<AccountRef[]>;

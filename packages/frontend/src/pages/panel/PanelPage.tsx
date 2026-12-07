@@ -22,6 +22,8 @@ import {
   fetchAudiences,
   fetchPanelMembers,
   sendConfirmLink,
+  keepAccountEmail,
+  removeAccountEmail,
   sendPasswordLink,
   setAccountPassword,
   updateAccount,
@@ -760,6 +762,10 @@ function PapersTab({ token, slug, message }: TabProps) {
   const { event } = useEvent();
   const load = useCallback(() => fetchPanelPapers(token, slug), [token, slug]);
   const { data, error, setError, reload } = useLoad<PanelPapers>(load, message);
+  // The address being kept in an account, as `<account id>|<e-mail>`, and whether it is being processed (#377).
+  const [keeping, setKeeping] = useState<string | null>(null);
+  const [keepBusy, setKeepBusy] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
   // Who can be chosen to review: the people with the Avaliador role in the edition (#232).
   const loadMembers = useCallback(() => fetchPanelMembers(token, slug), [token, slug]);
   const { data: people } = useLoad<PanelMembers>(loadMembers, message);
@@ -781,6 +787,20 @@ function PapersTab({ token, slug, message }: TabProps) {
     }
   };
   const reviewers = [...new Map((people?.members ?? []).filter((m) => m.role === 'REVIEWER').map((m) => [m.userId, m])).values()];
+  const keep = async (userId: string, email: string) => {
+    setKeepBusy(true);
+    setError(null);
+    setKept(null);
+    try {
+      await keepAccountEmail(token, slug, userId, email);
+      setKept(t('panel.papers.sameDocumentKept', { email }));
+      await reload();
+    } catch (err) {
+      setError(message(err));
+    }
+    setKeepBusy(false);
+    setKeeping(null);
+  };
   const change = async (action: () => Promise<unknown>) => {
     try {
       await action();
@@ -807,13 +827,48 @@ function PapersTab({ token, slug, message }: TabProps) {
               <li key={`${group.cpf ?? ''}|${group.country ?? ''}|${group.passport ?? ''}`}>
                 <strong>{group.cpf ? `CPF ${formatCpf(group.cpf)}` : `${group.passport ?? ''} (${group.country ?? ''})`}</strong>
                 {': '}
-                {group.lines
-                  .map((line) => `${line.fullName} (${line.email}, ${line.papers.length ? t('panel.papers.sameDocumentPapers', { numbers: line.papers.join(', ') }) : t('panel.papers.sameDocumentAccount')})`)
-                  .join('; ')}
+                {group.lines.map((line, index) => (
+                  <span key={line.email}>
+                    {index > 0 && '; '}
+                    {`${line.fullName} (${line.email}, ${line.papers.length ? t('panel.papers.sameDocumentPapers', { numbers: line.papers.join(', ') }) : t('panel.papers.sameDocumentAccount')})`}
+                    {/* An address with no account of its own can be kept in the account that holds the document (ADR-011). */}
+                    {group.userId && line.canKeep && keeping !== `${group.userId}|${line.email}` && (
+                      <>
+                        {' '}
+                        <button
+                          className="account__button account__button--quiet"
+                          type="button"
+                          disabled={keepBusy}
+                          aria-label={t('panel.papers.sameDocumentKeepFor', { email: line.email })}
+                          onClick={() => setKeeping(`${group.userId}|${line.email}`)}
+                        >
+                          {t('panel.papers.sameDocumentKeep')}
+                        </button>
+                      </>
+                    )}
+                    {group.userId && keeping === `${group.userId}|${line.email}` && (
+                      <>
+                        {' '}
+                        <span>{t('panel.papers.sameDocumentKeepConfirm', { email: line.email })}</span>{' '}
+                        <button className="account__button" type="button" disabled={keepBusy} onClick={() => void keep(group.userId!, line.email)}>
+                          {keepBusy ? t('common.processing') : t('panel.papers.sameDocumentKeepYes')}
+                        </button>{' '}
+                        <button className="account__button account__button--quiet" type="button" disabled={keepBusy} onClick={() => setKeeping(null)}>
+                          {t('common.cancel')}
+                        </button>
+                      </>
+                    )}
+                  </span>
+                ))}
               </li>
             ))}
           </ul>
         </div>
+      )}
+      {kept && (
+        <p className="account__notice" role="status" data-testid="email-kept">
+          {kept}
+        </p>
       )}
       <p className="panel__meta">{t('panel.papers.reviewersHint')}</p>
       {people && reviewers.length === 0 && (
@@ -929,6 +984,7 @@ function AccountRow({
   onPasswordLink,
   onConfirmLink,
   onPasswordSet,
+  onRemoveEmail,
 }: {
   account: PanelAccount;
   canManage: MemberRole[];
@@ -944,9 +1000,12 @@ function AccountRow({
   onPasswordLink: () => void;
   onConfirmLink: () => void;
   onPasswordSet: (password: string) => Promise<boolean>;
+  onRemoveEmail: (email: string) => void;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'view' | 'edit' | 'password' | 'confirm-link' | 'set-password'>('view');
+  /** The other address the owner is about to take off. */
+  const [removing, setRemoving] = useState<string | null>(null);
   const [email, setEmail] = useState(account.email);
   const [cpf, setCpf] = useState(account.cpf ? formatCpf(account.cpf) : '');
   const [passport, setPassport] = useState(account.passport ?? '');
@@ -1040,6 +1099,47 @@ function AccountRow({
               {account.email}
               {account.institution ? ` · ${account.institution}` : ''}
             </span>
+            {/* The person's other addresses (ADR-011); only the owner takes one off. */}
+            {(account.otherEmails ?? []).map((other) => (
+              <span key={other} data-testid="account-other-email">
+                <br />
+                <span className="panel__meta">{t('panel.people.otherEmail', { email: other })}</span>
+                {owner && removing !== other && (
+                  <>
+                    {' '}
+                    <button
+                      className="account__button account__button--quiet"
+                      type="button"
+                      disabled={busy}
+                      aria-label={t('panel.people.removeEmailFor', { email: other })}
+                      onClick={() => setRemoving(other)}
+                    >
+                      {t('panel.people.remove')}
+                    </button>
+                  </>
+                )}
+                {owner && removing === other && (
+                  <>
+                    {' '}
+                    <span>{t('panel.people.removeEmailConfirm', { email: other })}</span>{' '}
+                    <button
+                      className="account__button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        onRemoveEmail(other);
+                        setRemoving(null);
+                      }}
+                    >
+                      {t('panel.people.removeEmailYes')}
+                    </button>{' '}
+                    <button className="account__button account__button--quiet" type="button" onClick={() => setRemoving(null)}>
+                      {t('common.cancel')}
+                    </button>
+                  </>
+                )}
+              </span>
+            ))}
             {account.unconfirmed && (
               <>
                 <br />
@@ -1391,6 +1491,12 @@ function PeopleTab({ token, slug, message }: TabProps) {
                   void run(a.userId, async () => {
                     await sendConfirmLink(token, slug, a.userId);
                     return t('panel.people.passwordLinkSent', { email: a.email });
+                  })
+                }
+                onRemoveEmail={(email) =>
+                  void run(a.userId, async () => {
+                    await removeAccountEmail(token, slug, a.userId, email);
+                    return t('panel.people.removeEmailDone', { email });
                   })
                 }
               />

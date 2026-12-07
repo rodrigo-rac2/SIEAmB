@@ -1215,3 +1215,60 @@ describe('notifications under the bell (#221)', () => {
     expect(data.unread).toBe(0);
   });
 });
+
+describe('a person has more than one e-mail (ADR-011, #377)', () => {
+  const SECOND = 'maria.clara@gmail.com';
+
+  it('a registration and a saved role under a second address are the person\'s at the next log-in', async () => {
+    const { deps, auth, store } = setup();
+    const token = auth.login(USER);
+    store.addProfile(USER);
+    store.otherEmails.set(USER.id, [SECOND]);
+    const registration = store.addRegistration({ email: SECOND });
+    const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(registration.userId).toBe(USER.id);
+    expect(data.registrations).toHaveLength(1);
+    expect(store.invitesApplied).toEqual([USER.email, SECOND]);
+  });
+
+  it('a registration with the same document under a second address is joined, not offered as "is this yours?"', async () => {
+    const { deps, auth, store } = setup();
+    const token = auth.login(USER);
+    store.addProfile(USER).cpf = CPF;
+    store.otherEmails.set(USER.id, [SECOND]);
+    store.addRegistration({ email: SECOND, cpf: CPF });
+    const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(data.registrations).toHaveLength(1);
+    expect(data.suggestions).toEqual([]);
+  });
+
+  it('an address that is nobody\'s second address joins nothing', async () => {
+    const { deps, auth, store } = setup();
+    const token = auth.login(USER);
+    store.addProfile(USER);
+    const registration = store.addRegistration({ email: SECOND });
+    await handleAccount(call('GET', 'me', { token }), 'me', deps);
+    expect(registration.userId).toBeNull();
+    expect(store.invitesApplied).toEqual([USER.email]);
+  });
+
+  it('signing up with someone\'s second address creates no login: the mailbox is told an account exists', async () => {
+    const { deps, auth, store, sent } = setup();
+    store.addProfile(USER);
+    store.otherEmails.set(USER.id, [SECOND]);
+    const response = await handleAccount(
+      call('POST', 'signup', { body: { email: ' Maria.Clara@GMAIL.com', fullName: 'Maria Clara', cpf: NEW_CPF, locale: 'pt-BR', eventSlug: '2027' } }),
+      'signup',
+      deps,
+    );
+    // The same answer as for any address, so nothing is learnt from it.
+    expect(response.status).toBe(202);
+    expect(await body(response)).toEqual({ ok: true });
+    expect(auth.signups).toEqual([]);
+    expect(store.signupDocuments.size).toBe(0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe(SECOND);
+    expect(sent[0]!.text).toContain('/2027/conta/entrar');
+    expect(sent[0]!.text).not.toContain('token_hash');
+  });
+});
