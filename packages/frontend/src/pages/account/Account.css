@@ -144,3 +144,8 @@
     margin-bottom: 0.5rem;
   }
 }
+
+/* Notices inside a card keep the same distance from each other, whatever element they are. */
+.account__card > .account__notice {
+  margin: var(--space-3) 0;
+}
