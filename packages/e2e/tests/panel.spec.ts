@@ -337,7 +337,7 @@ test.describe('organisation panel @panel', () => {
 
     // 2. E-mail and CPF, which nobody else is offered.
     await person.getByRole('button', { name: 'Editar os dados de Pessoa Do Dono E2E' }).click();
-    await person.getByLabel('E-mail').fill(newEmail);
+    await person.getByLabel('E-mail', { exact: true }).fill(newEmail);
     await person.getByLabel('CPF').fill(cpf);
     await person.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('status')).toContainText('Dados atualizados.');
