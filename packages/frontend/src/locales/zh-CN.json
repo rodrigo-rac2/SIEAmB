@@ -745,7 +745,7 @@
       "dismissed": "已从列表中移除。",
       "previewTitle": "将会发生什么",
       "previewKeep": "保留账户 {{email}}。",
-      "previewGone": "账户 {{email}} 将不复存在，无法再登录。",
+      "previewGone": "账户 {{email}} 将不复存在，其密码随之失效。",
       "previewRegistration": "使用 {{email}} 的报名将转入该账户。",
       "previewMoves": "转入保留的账户：{{what}}。",
       "previewEmails": "邮箱 {{emails}}",

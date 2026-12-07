@@ -2214,7 +2214,7 @@ describe('possible duplicates (ADR-012, #370)', () => {
     expect(line).toMatchObject({ action: 'account.consolidate', entityId: 'u-b', meta: { gone: { id: 'u-a', email: 'ana.ries@gmail.com', document: '***.982.247-**' }, moved: { registrations: 1 } } });
     expect(JSON.stringify(line)).not.toContain(CPF);
     expect(sent.map((m) => m.to).sort()).toEqual(['ana.reis@gmail.com', 'ana.ries@gmail.com']);
-    expect(sent[0]!.text).toContain('Para entrar no site, use ana.reis@gmail.com.');
+    expect(sent[0]!.text).toContain('Para entrar no site, use a senha da conta de ana.reis@gmail.com. A senha da outra conta deixa de valer.');
     expect(await list(deps, tokens.admin)).toEqual([]);
   });
 

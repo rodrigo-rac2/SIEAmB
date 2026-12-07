@@ -48,6 +48,8 @@ const DAY = 24 * HOUR;
 export const LIMITS = {
   signupPerEmail: { window: HOUR, max: 3 },
   recoverPerEmail: { window: HOUR, max: 3 },
+  // Only reached after the login service refused the address as typed (#416).
+  loginPerEmail: { window: HOUR, max: 10 },
   // Generous on purpose: a whole campus can sit behind one address. The limits per
   // e-mail address above are what stop someone hammering one person.
   perIp: { window: HOUR, max: 120 },
@@ -222,7 +224,9 @@ async function recover(request: Request, deps: AccountDeps): Promise<Response> {
   const event = await eventFor(deps, body.eventSlug);
   const locale = emailLocale(text(body.locale, 10));
   try {
-    const start = await deps.auth.startRecovery(email);
+    // Typed with a second address of the account (ADR-011): the link is for the account, and it
+    // goes to the address typed, which is the person's.
+    const start = await deps.auth.startRecovery(await loginAddressOf(deps, email));
     if (start) {
       await send(deps, 'recovery', email, locale, {
         firstName: '',
@@ -234,6 +238,33 @@ async function recover(request: Request, deps: AccountDeps): Promise<Response> {
     deps.log('account_recover_failed', { error: error instanceof Error ? error.message : 'unknown' });
   }
   return json(202, { ok: true });
+}
+
+/** The address the account logs in with, when the one given is a confirmed second address of it (ADR-011); otherwise the one given. */
+async function loginAddressOf(deps: AccountDeps, email: string): Promise<string> {
+  const owner = await deps.store.findSecondaryEmailOwner(email);
+  return (owner ? (await deps.store.listEmails(owner))[0] : null) ?? email;
+}
+
+/**
+ * Logging in with a second address of the account (#416). The screen asks the login service
+ * first; it comes here when that address is not a login. The password is checked against the
+ * account that holds the address, and the answer for anything else is the one an unknown
+ * address gets: nothing says which address is the login before the right password is given.
+ */
+async function login(request: Request, deps: AccountDeps): Promise<Response> {
+  const body = await readJsonObject(request);
+  const email = text(body.email, 200).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+  if (!isEmail(email) || !password) return json(401, { error: 'invalid_credentials' });
+  if (!(await allowed(deps, 'ip', clientIp(request), LIMITS.perIp)) || !(await allowed(deps, 'login', email, LIMITS.loginPerEmail))) {
+    return json(429, { error: 'too_many_attempts' });
+  }
+  const address = await loginAddressOf(deps, email);
+  if (address === email) return json(401, { error: 'invalid_credentials' });
+  const session = await deps.auth.signIn(address, password);
+  if (!session) return json(401, { error: 'invalid_credentials' });
+  return json(200, session);
 }
 
 // ───────────────────────────── Logged in ─────────────────────────────
@@ -633,6 +664,7 @@ type Handler = (request: Request, deps: AccountDeps) => Promise<Response>;
 const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   signup: { POST: signup },
   recover: { POST: recover },
+  login: { POST: login },
   me: { GET: me },
   profile: { PUT: updateProfile },
   password: { POST: setPassword },

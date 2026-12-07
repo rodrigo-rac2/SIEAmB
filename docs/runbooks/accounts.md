@@ -6,7 +6,7 @@
 
 - A **registration** (`pre_registrations`) is the form a participant fills in. It has its own e-mail and document and needs no account.
 - An **account** (`users`, with its login in Supabase Auth under the same id) is needed to send a paper. One account per CPF or passport.
-- A person has a **list of e-mails** (`user_emails`, ADR-011): the one they log in with (primary, the same as `users.email`) and any others that are theirs. A paper, a registration or a saved role under any address of the list is the person's. Login, recovery and the site's e-mails use the primary only.
+- A person has a **list of e-mails** (`user_emails`, ADR-011): the one they log in with (primary, the same as `users.email`) and any others that are theirs. A paper, a registration or a saved role under any address of the list is the person's. Any address of the list logs in and recovers the password, always with the account's one password (#416); the site's own e-mails go to the primary.
 - A registration is joined to an account by `pre_registrations.user_id`. The person asks for it in Minha área; the request goes to the registration's address or to the organisers (`registration_link_requests`, panel tab "Pedidos").
 - A sign-up that was started and not confirmed leaves a login without a confirmed e-mail, a `users` row without a document, and a row in `signup_documents`. It reserves nothing: the same document can still be used by another sign-up.
 

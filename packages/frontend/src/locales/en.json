@@ -746,7 +746,7 @@
       "dismissed": "Pair taken off the list.",
       "previewTitle": "What will happen",
       "previewKeep": "The account {{email}} stays.",
-      "previewGone": "The account {{email}} is removed and can no longer log in.",
+      "previewGone": "The account {{email}} is removed, and its password stops working.",
       "previewRegistration": "The registration made with {{email}} moves to that account.",
       "previewMoves": "Moves to the account that stays: {{what}}.",
       "previewEmails": "e-mails {{emails}}",

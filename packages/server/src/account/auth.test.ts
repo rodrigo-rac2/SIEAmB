@@ -89,6 +89,16 @@ describe('SupabaseAuthGateway, the rest', () => {
     await expect(broken.auth.startRecovery('a@b.org')).rejects.toThrow(/^auth_recovery_failed: 500/);
   });
 
+  it('checks a password: the session, null when refused, an error when the service fails', async () => {
+    const right = gateway([{ body: { access_token: 'a-1', refresh_token: 'r-1' } }]);
+    expect(await right.auth.signIn('a@b.org', 'segredo-longo')).toEqual({ accessToken: 'a-1', refreshToken: 'r-1' });
+    expect(right.calls[0]).toMatchObject({ method: 'POST', path: 'token?grant_type=password', body: { email: 'a@b.org', password: 'segredo-longo' } });
+    expect(await gateway([{ status: 400, body: { error_code: 'invalid_credentials' } }]).auth.signIn('a@b.org', 'x')).toBeNull();
+    expect(await gateway([{ status: 400, body: { error_code: 'email_not_confirmed' } }]).auth.signIn('a@b.org', 'x')).toBeNull();
+    await expect(gateway([{ status: 500, body: {} }]).auth.signIn('a@b.org', 'x')).rejects.toThrow(/^auth_sign_in_failed: 500/);
+    await expect(gateway([{ body: {} }]).auth.signIn('a@b.org', 'x')).rejects.toThrow(/^auth_sign_in_failed/);
+  });
+
   it('reads the person behind a token, with the token as the bearer', async () => {
     const { auth, calls } = gateway([
       { body: { id: 'user-1', email: 'Maria@UFCG.edu.br', email_confirmed_at: '2026-11-16T10:00:00Z' } },

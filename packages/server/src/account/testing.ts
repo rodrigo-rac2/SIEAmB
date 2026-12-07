@@ -267,6 +267,14 @@ export class FakeAuth implements AuthGateway {
     if (this.fail) throw new Error('auth_recovery_failed: 500');
     return this.accounts.has(email) ? { tokenHash: `recovery-for-${email}` } : null;
   }
+  /** email → the password that logs in, for accounts that are confirmed. */
+  logins = new Map<string, string>();
+  signIns: string[] = [];
+  async signIn(email: string, password: string) {
+    if (this.fail) throw new Error('auth_sign_in_failed: 500');
+    this.signIns.push(email);
+    return this.logins.get(email) === password ? { accessToken: `access-${email}`, refreshToken: `refresh-${email}` } : null;
+  }
   async userFromToken(accessToken: string) {
     return this.tokens.get(accessToken) ?? null;
   }

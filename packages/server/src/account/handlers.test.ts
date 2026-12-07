@@ -1272,3 +1272,60 @@ describe('a person has more than one e-mail (ADR-011, #377)', () => {
     expect(sent[0]!.text).not.toContain('token_hash');
   });
 });
+
+describe('logging in and recovering with another e-mail of the account (#416)', () => {
+  const OTHER = 'maria@gmail.com';
+  const login = (email: unknown, password: unknown = 'uma-senha-longa') => call('POST', 'login', { body: { email, password } });
+  const start = () => {
+    const ctx = setup();
+    ctx.store.addProfile(USER);
+    ctx.store.otherEmails.set(USER.id, [OTHER]);
+    ctx.auth.accounts.set(USER.email, true);
+    ctx.auth.logins.set(USER.email, 'uma-senha-longa');
+    return ctx;
+  };
+
+  it('gives the session of the account when the second address and the password are right', async () => {
+    const { deps, auth } = start();
+    const response = await handleAccount(login('Maria@Gmail.com'), 'login', deps);
+    expect(response.status).toBe(200);
+    expect(await body(response)).toEqual({ accessToken: `access-${USER.email}`, refreshToken: `refresh-${USER.email}` });
+    // The password was checked against the login address, never against the one typed.
+    expect(auth.signIns).toEqual([USER.email]);
+  });
+
+  it('answers a wrong password, an unknown address and a login address the same way', async () => {
+    const { deps, auth } = start();
+    const answers = [];
+    for (const [email, password] of [[OTHER, 'errada-errada'], ['ninguem@x.org', 'uma-senha-longa'], [USER.email, 'uma-senha-longa'], ['nao-e-email', 'x'], [OTHER, '']]) {
+      const response = await handleAccount(login(email, password), 'login', deps);
+      answers.push([response.status, await body(response)]);
+    }
+    expect(answers).toEqual(Array(5).fill([401, { error: 'invalid_credentials' }]));
+    // Only the second address reached the login service: the others are refused before.
+    expect(auth.signIns).toEqual([USER.email]);
+  });
+
+  it('an address that was never confirmed does not log in', async () => {
+    const { deps, auth } = start();
+    // The store answers for addresses that count only; an unconfirmed one is not among them.
+    expect((await handleAccount(login('nao.confirmado@x.org'), 'login', deps)).status).toBe(401);
+    expect(auth.signIns).toEqual([]);
+  });
+
+  it('stops after too many tries for one address', async () => {
+    const { deps } = start();
+    for (let i = 0; i < 10; i += 1) expect((await handleAccount(login(OTHER, 'errada-errada'), 'login', deps)).status).toBe(401);
+    const blocked = await handleAccount(login(OTHER), 'login', deps);
+    expect(blocked.status).toBe(429);
+    expect(await body(blocked)).toEqual({ error: 'too_many_attempts' });
+  });
+
+  it('recovery typed with the second address makes the link for the account and sends it to the address typed', async () => {
+    const { deps, sent } = start();
+    const response = await handleAccount(call('POST', 'recover', { body: { email: OTHER, eventSlug: '2027', locale: 'pt-BR' } }), 'recover', deps);
+    expect(response.status).toBe(202);
+    expect(sent.map((m) => m.to)).toEqual([OTHER]);
+    expect(sent[0]!.text).toContain(`token_hash=recovery-for-${encodeURIComponent(USER.email)}&type=recovery`);
+  });
+});
