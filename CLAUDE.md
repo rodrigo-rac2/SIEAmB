@@ -53,6 +53,7 @@ npm run lint          # Lint all packages
 ## Conventions
 
 - All code and comments in English
+- Documentation is in English by default. `README.md` is the English text and `README.pt-BR.md` the Portuguese one, each with the language switch at the top: a change to one goes into the other in the same pull request
 - **i18n from day one**: react-i18next, locales `pt-BR` (default), `en`, `es`, `zh-CN`. All UI strings live in `packages/frontend/src/locales/<locale>.json` — never hardcoded in components. Language switcher in the header; preference persisted in localStorage. Dynamic content (news) is written per-language later; Phase 0 news is pt-BR only. NOTE: zh-CN translations are machine-drafted and need native-speaker review before the event.
 - Multi-event architecture: every entity relates to an `event` record
 - API routes: `/api/v1/<resource>`; `account`, `submissions` and `admin` are one function each, reached as `/api/v1/<area>/<action>` through a rewrite in `vercel.json`

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const root = resolve(dirname(new URL(import.meta.url).pathname), '..');
-const ROOTS = ['README.md', 'CLAUDE.md', 'docs', '.claude/context', '.claude/skills'];
+const ROOTS = ['README.md', 'README.pt-BR.md', 'CLAUDE.md', 'docs', '.claude/context', '.claude/skills'];
 
 function markdownFiles(path) {
   const full = join(root, path);
