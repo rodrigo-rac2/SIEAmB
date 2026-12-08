@@ -819,13 +819,14 @@ async function members(request: Request, deps: AdminDeps): Promise<Response> {
  * Keeps one more address in a person's list (ADR-011, #377), from the notice "the same person
  * under more than one e-mail". Only an address that this edition already shows to be the
  * person's: a paper or a registration lists it with the document of the account. That, and
- * the administrator's decision, is what makes it count without a confirmation link.
+ * the administrator's decision, is what makes it count without a confirmation link. The owner
+ * keeps any address (#447): it counts at once and the person is told.
  */
 async function accountEmailAdd(request: Request, deps: AdminDeps): Promise<Response> {
   const body = await readJsonObject(request);
   const found = await onAccount(request, deps, body);
   if ('response' in found) return found.response;
-  const { ctx, target } = found;
+  const { ctx, target, owner } = found;
   const email = text(body.email, 200).toLowerCase();
   if (!isEmail(email)) return json(400, { error: 'invalid_email' });
   if (email === target.email.toLowerCase() || target.otherEmails.includes(email)) return json(200, { ok: true, changed: false });
@@ -836,7 +837,8 @@ async function accountEmailAdd(request: Request, deps: AdminDeps): Promise<Respo
   const listed =
     (await deps.store.listSubmissions(ctx.event.id)).some((s) => !s.deletedAt && s.authors.some((a) => a.email === email && sameAs(a.cpf ?? null, a.passport ?? null, a.country ?? null))) ||
     (await deps.store.listRegistrations(ctx.event.id)).some((r) => !r.deletedAt && r.email === email && sameAs(r.cpf, r.passport, r.country));
-  if (!listed) return json(409, { error: 'email_not_same_person' });
+  // The owner's word is enough (#447), as it is for changing the address someone logs in with.
+  if (!listed && !owner) return json(409, { error: 'email_not_same_person' });
   // A paper that lists both addresses would have the person twice.
   for (const own of [target.email, ...target.otherEmails]) {
     if (await deps.store.shareAPaper(own, email)) return json(409, { error: 'email_in_paper' });
@@ -847,12 +849,14 @@ async function accountEmailAdd(request: Request, deps: AdminDeps): Promise<Respo
     if (error instanceof AccountConflictError) return json(409, { error: 'email_in_use' });
     throw error;
   }
-  await audit(deps, ctx, 'account.email_add', 'user', target.id, { email: target.email, added: email });
+  await audit(deps, ctx, 'account.email_add', 'user', target.id, { email: target.email, added: email, ...(listed ? {} : { byOwner: true }) });
   if (target.id !== ctx.user.id) {
     await sendThroughOutbox(
       [
         accountNotice(target.email, target.fullName, ctx.event.name, `account-email-add:${target.id}:${email}`, 'Outro e-mail foi guardado na sua conta', [
-          `A organização do ${ctx.event.name} guardou o endereço ${email} na sua conta, porque ele aparece com o seu documento em um trabalho ou em uma inscrição. O que estiver nesse endereço passa a aparecer na sua conta.`,
+          listed
+            ? `A organização do ${ctx.event.name} guardou o endereço ${email} na sua conta, porque ele aparece com o seu documento em um trabalho ou em uma inscrição. O que estiver nesse endereço passa a aparecer na sua conta.`
+            : `A organização do ${ctx.event.name} guardou o endereço ${email} na sua conta. O que estiver nesse endereço passa a aparecer na sua conta.`,
           `Você continua entrando no site com ${target.email}.`,
         ], loginUrl(deps, ctx)),
       ],

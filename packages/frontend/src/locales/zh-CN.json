@@ -757,7 +757,15 @@
       "waiting": "尚无账户",
       "nobody": "没有人拥有此角色。",
       "emailConfirmLink": "发送确认链接",
-      "emailConfirmLinkFor": "发送确认链接至 {{email}}"
+      "emailConfirmLinkFor": "发送确认链接至 {{email}}",
+      "makePrimary": "设为主邮箱",
+      "makePrimaryFor": "将 {{email}} 设为主邮箱",
+      "makePrimaryHint": "保存后 {{email}} 成为登录邮箱，{{old}} 将从账户中移除。",
+      "addEmail": "添加其他邮箱",
+      "addEmailButton": "添加",
+      "addEmailHint": "立即生效。系统会通过登录邮箱通知本人。",
+      "addEmailDone": "{{email}} 已添加到账户。",
+      "addEmailAlready": "{{email}} 已在账户中。"
     },
     "requests": {
       "intro": "将用其他邮箱完成的报名并入账户的申请。批准前请与本人核实。",

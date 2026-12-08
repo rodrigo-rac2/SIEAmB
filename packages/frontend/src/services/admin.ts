@@ -306,7 +306,7 @@ export const sendPasswordLink = (token: string, slug: string, userId: string) =>
 /** Sends the confirmation link again to someone whose e-mail is not confirmed (#398). */
 export const sendConfirmLink = (token: string, slug: string, userId: string) =>
   request<{ ok: true; queued: boolean }>('POST', 'account-confirm-link', token, slug, { userId });
-/** Keeps one more address in a person's list, from the notice of the papers tab (ADR-011, #377). */
+/** Keeps one more address in a person's list: from the notice of the papers tab (ADR-011, #377), or any address when the owner asks (#447). */
 export const keepAccountEmail = (token: string, slug: string, userId: string, email: string) =>
   request<{ ok: true; changed: boolean }>('POST', 'account-email-add', token, slug, { userId, email });
 /** Sends the confirmation link to an address the account kept and never confirmed (#422). */
