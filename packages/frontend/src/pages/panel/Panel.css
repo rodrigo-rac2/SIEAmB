@@ -138,6 +138,19 @@
   color: var(--color-ink);
 }
 
+/* The owner's field to add an address to the account, with its button beside it (#447). */
+.panel__add-email {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.panel__add-email input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
 .panel__role {
   white-space: nowrap;
 }

@@ -758,7 +758,15 @@
       "waiting": "no account yet",
       "nobody": "Nobody has this role.",
       "emailConfirmLink": "Send confirmation link",
-      "emailConfirmLinkFor": "Send confirmation link to {{email}}"
+      "emailConfirmLinkFor": "Send confirmation link to {{email}}",
+      "makePrimary": "Make primary",
+      "makePrimaryFor": "Make {{email}} the primary",
+      "makePrimaryHint": "Save to make {{email}} the login e-mail. {{old}} leaves the account.",
+      "addEmail": "Add another e-mail",
+      "addEmailButton": "Add",
+      "addEmailHint": "Counts at once. The person is told at the login e-mail.",
+      "addEmailDone": "{{email}} added to the account.",
+      "addEmailAlready": "{{email}} is already in the account."
     },
     "requests": {
       "intro": "Requests to join to an account a registration made with another e-mail. Check with the person before approving.",

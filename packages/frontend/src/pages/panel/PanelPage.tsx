@@ -1009,6 +1009,7 @@ function AccountRow({
   onPasswordSet,
   onEmailConfirmLink,
   onRemoveEmail,
+  onAddEmail,
 }: {
   account: PanelAccount;
   canManage: MemberRole[];
@@ -1026,11 +1027,15 @@ function AccountRow({
   onPasswordSet: (password: string) => Promise<boolean>;
   onEmailConfirmLink: (email: string) => void;
   onRemoveEmail: (email: string) => void;
+  /** The owner keeps one more address in the account (#447). */
+  onAddEmail: (email: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'view' | 'edit' | 'password' | 'confirm-link' | 'set-password'>('view');
   /** The other address the owner is about to take off. */
   const [removing, setRemoving] = useState<string | null>(null);
+  /** The address the owner is typing to add to the account (#447). */
+  const [adding, setAdding] = useState('');
   const [email, setEmail] = useState(account.email);
   const [cpf, setCpf] = useState(account.cpf ? formatCpf(account.cpf) : '');
   const [passport, setPassport] = useState(account.passport ?? '');
@@ -1107,17 +1112,99 @@ function AccountRow({
             ) : (
               <span className="panel__meta">{account.email}</span>
             )}
-            {/* Every address of the account stays in sight while it is edited (#435); they change outside the form. */}
-            {(account.otherEmails ?? []).map((other) => (
+            {/* Every address of the account stays in sight while it is edited (#435); the owner changes them here (#447). */}
+            {[...(account.otherEmails ?? []).map((other) => ({ other, waiting: false })), ...(account.unconfirmedEmails ?? []).map((other) => ({ other, waiting: true }))].map(({ other, waiting }) => (
               <span className="panel__meta" key={other} data-testid="edit-other-email">
                 {t('panel.people.otherEmail', { email: other })}
+                {waiting && (
+                  <>
+                    {' '}
+                    <span className="panel__flag">{t('panel.people.unconfirmed')}</span>
+                  </>
+                )}
+                {owner && removing !== other && (
+                  <>
+                    {!waiting && (
+                      <>
+                        {' '}
+                        <button
+                          className="account__button account__button--quiet"
+                          type="button"
+                          disabled={busy || email.trim().toLowerCase() === other}
+                          aria-label={t('panel.people.makePrimaryFor', { email: other })}
+                          onClick={() => setEmail(other)}
+                        >
+                          {t('panel.people.makePrimary')}
+                        </button>
+                      </>
+                    )}{' '}
+                    <button
+                      className="account__button account__button--quiet"
+                      type="button"
+                      disabled={busy}
+                      aria-label={t('panel.people.removeEmailFor', { email: other })}
+                      onClick={() => setRemoving(other)}
+                    >
+                      {t('panel.people.remove')}
+                    </button>
+                  </>
+                )}
+                {owner && removing === other && (
+                  <>
+                    {' '}
+                    <span>{t('panel.people.removeEmailConfirm', { email: other })}</span>{' '}
+                    <button
+                      className="account__button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        onRemoveEmail(other);
+                        setRemoving(null);
+                        if (email.trim().toLowerCase() === other) setEmail(account.email);
+                      }}
+                    >
+                      {t('panel.people.removeEmailYes')}
+                    </button>{' '}
+                    <button className="account__button account__button--quiet" type="button" onClick={() => setRemoving(null)}>
+                      {t('common.cancel')}
+                    </button>
+                  </>
+                )}
               </span>
             ))}
-            {(account.unconfirmedEmails ?? []).map((other) => (
-              <span className="panel__meta" key={other} data-testid="edit-other-email">
-                {t('panel.people.otherEmail', { email: other })} <span className="panel__flag">{t('panel.people.unconfirmed')}</span>
+            {owner && (account.otherEmails ?? []).includes(email.trim().toLowerCase()) && (
+              <span className="panel__meta" data-testid="edit-primary-hint">
+                {t('panel.people.makePrimaryHint', { email: email.trim().toLowerCase(), old: account.email })}
               </span>
-            ))}
+            )}
+            {owner && (
+              <label data-testid="edit-add-email">
+                {t('panel.people.addEmail')}
+                <span className="panel__add-email">
+                  <input
+                    type="email"
+                    value={adding}
+                    maxLength={200}
+                    onChange={(e) => setAdding(e.target.value)}
+                    // Enter here adds the address; it must not save the form around it.
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return;
+                      e.preventDefault();
+                      if (!busy && adding.trim()) void onAddEmail(adding.trim()).then((ok) => ok && setAdding(''));
+                    }}
+                  />{' '}
+                  <button
+                    className="account__button account__button--quiet"
+                    type="button"
+                    disabled={busy || !adding.trim()}
+                    onClick={() => void onAddEmail(adding.trim()).then((ok) => ok && setAdding(''))}
+                  >
+                    {t('panel.people.addEmailButton')}
+                  </button>
+                </span>
+                <span className="panel__meta">{t('panel.people.addEmailHint')}</span>
+              </label>
+            )}
             <span>
               <button className="account__button" type="submit" disabled={busy || fullName.trim().length < 3 || (owner && (!email.trim() || ![0, 11].includes(cpf.replace(/\D/g, '').length) || (passport.trim() !== '' && !country)))}>
                 {t('common.save')}
@@ -1556,6 +1643,12 @@ function PeopleTab({ token, slug, message }: TabProps) {
                   void run(a.userId, async () => {
                     await removeAccountEmail(token, slug, a.userId, email);
                     return t('panel.people.removeEmailDone', { email });
+                  })
+                }
+                onAddEmail={(email) =>
+                  run(a.userId, async () => {
+                    const { changed } = await keepAccountEmail(token, slug, a.userId, email);
+                    return t(changed ? 'panel.people.addEmailDone' : 'panel.people.addEmailAlready', { email: email.toLowerCase() });
                   })
                 }
               />

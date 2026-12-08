@@ -337,7 +337,7 @@ test.describe('organisation panel @panel', () => {
 
     // 2. E-mail and CPF, which nobody else is offered.
     await person.getByRole('button', { name: 'Editar os dados de Pessoa Do Dono E2E' }).click();
-    await person.getByLabel('E-mail').fill(newEmail);
+    await person.getByLabel('E-mail', { exact: true }).fill(newEmail);
     await person.getByLabel('CPF').fill(cpf);
     await person.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('status')).toContainText('Dados atualizados.');
@@ -386,6 +386,25 @@ test.describe('organisation panel @panel', () => {
     expect(trail.map((a) => a.action)).toEqual(['account.update', 'account.password_set', 'account.update']);
     expect(JSON.stringify(trail)).not.toContain(cpf.replace(/\D/g, ''));
     expect(JSON.stringify(trail)).not.toContain(newPassword);
+
+    // 6. One more address, added in the edit form: it counts at once (#447). Made the login, the old one leaves.
+    const extra = unique('extra');
+    made.push(extra);
+    await person.getByRole('button', { name: 'Editar os dados de Pessoa Do Dono E2E' }).click();
+    await person.getByLabel('Adicionar outro e-mail').fill(extra);
+    await person.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText(`${extra} adicionado à conta.`);
+    const list = () => admin<{ email: string; is_primary: boolean; confirmed_at: string | null; source: string }[]>(`/rest/v1/user_emails?user_id=eq.${personId}&select=email,is_primary,confirmed_at,source&order=is_primary.desc`);
+    const kept = await list();
+    expect(kept.map((e) => [e.email, e.is_primary])).toEqual([[newEmail, true], [extra, false]]);
+    expect(kept[1]).toMatchObject({ source: 'ADDED_BY_ADMIN' });
+    expect(kept[1]!.confirmed_at).not.toBeNull();
+    await expect(person.getByTestId('edit-other-email')).toContainText(extra);
+    await person.getByRole('button', { name: `Tornar ${extra} o principal` }).click();
+    await expect(person.getByTestId('edit-primary-hint')).toContainText(`${newEmail} sai da conta.`);
+    await person.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByRole('status')).toContainText('Dados atualizados.');
+    expect((await list()).map((e) => [e.email, e.is_primary])).toEqual([[extra, true]]);
     await admin(`/rest/v1/audit_logs?actor_id=eq.${ownerId}`, { method: 'DELETE' }).catch(() => undefined);
   });
 

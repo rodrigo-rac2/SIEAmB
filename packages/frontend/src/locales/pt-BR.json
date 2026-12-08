@@ -758,7 +758,15 @@
       "waiting": "ainda sem conta",
       "nobody": "Ninguém com este papel.",
       "emailConfirmLink": "Enviar link de confirmação",
-      "emailConfirmLinkFor": "Enviar link de confirmação a {{email}}"
+      "emailConfirmLinkFor": "Enviar link de confirmação a {{email}}",
+      "makePrimary": "Tornar principal",
+      "makePrimaryFor": "Tornar {{email}} o principal",
+      "makePrimaryHint": "Salve para {{email}} virar o e-mail de entrada. {{old}} sai da conta.",
+      "addEmail": "Adicionar outro e-mail",
+      "addEmailButton": "Adicionar",
+      "addEmailHint": "Vale na hora. A pessoa é avisada no e-mail de entrada.",
+      "addEmailDone": "{{email}} adicionado à conta.",
+      "addEmailAlready": "{{email}} já está na conta."
     },
     "requests": {
       "intro": "Pedidos para reunir à conta uma inscrição feita com outro e-mail. Confira com a pessoa antes de aprovar.",
