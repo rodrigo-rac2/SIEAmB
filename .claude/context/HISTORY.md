@@ -2,6 +2,13 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-07, evening — workflow badges, the owner manages a person's e-mails, two releases
+
+- Rodrigo asked for status badges of the workflows that must keep working: #444, pull request #445, released alone as docs (pull request #446, `e311926`) once GitHub Actions came back from an outage.
+- Editing someone in Pessoas, Rodrigo saw the other e-mail only as text and asked how an admin was supposed to manage it. Removing lived outside the form, changing the login meant typing an address of the list, and adding was only offered from the papers notice. He decided that an address the owner adds counts at once. Built as #447 (pull request #448) and released the same night (pull request #449, `501e98d`).
+- Issue #12, his own entry on the team page, closed as not planned.
+- This page and STATUS.md were updated through #450.
+
 ## 2026-12-07, afternoon — adding an e-mail, lighter CI, Vercel Pro, second release
 
 - Rodrigo asked for two fixes: the panel's edit form shows every e-mail of the account (#435), and Meus dados lets the person add an e-mail (#437). Both built, tried on the preview and released the same day.

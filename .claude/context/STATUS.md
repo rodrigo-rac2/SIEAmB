@@ -8,6 +8,15 @@
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
+**Releases of the evening of 2026-12-07** (pull requests #446, `e311926`, and #449, `501e98d`):
+
+- **Panel, Pessoas** (#447, pull request #448, ADR-011 decisions 6 and 7): in the edit form the owner has "Remover" beside each other e-mail, "Tornar principal" beside each confirmed one, and "Adicionar outro e-mail". An address the owner adds counts at once, with no match with the document and no link, and the person is told at the address they log in with. An Administrador who is not the owner keeps the earlier rule. Still refused for everyone: an address with an account of its own or in someone else's list, and one that would put the person twice in a paper.
+- **README** (#444, pull request #445): status badges for the workflows the site depends on (CI on `main`, smoke tests against production, the payment background job, the daily run on every browser, DB backup, watchdog and keep-alive).
+- **Database:** no change in either release, so no backup was taken.
+- **Checked after:** `/version.json` at each merge commit; the pages answer; `account-email-add` refuses a visitor (401). Before #449 the whole suite ran on the five browser projects against dev, started by hand, and the owner's browser test ran against the preview.
+- GitHub Actions was down for about four and a half hours that afternoon; the checks of #445 only started when it came back.
+- Issue #12 was closed as not planned: Rodrigo does not want an entry of his own on the team page.
+
 **Second release of 2026-12-07** (pull request #441, `3dfe369`):
 
 - **Adding an e-mail in Meus dados** (#437, pull request #438, ADR-011 decision 3): "Adicionar outro e-mail" keeps the address as waiting and sends the confirmation link; it counts once the link is used. Refused when the address already counts for someone else. At most three wait at once, five are added per hour, and the person removes one that still waits.
