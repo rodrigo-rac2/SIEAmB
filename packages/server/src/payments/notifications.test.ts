@@ -13,6 +13,7 @@ import {
   handleRegistrationReceived,
   receivedApplies,
   refreshOpenPayments,
+  refreshPaidPayments,
   reminderDue,
   reminderState,
   withinSendingHours,
@@ -357,6 +358,7 @@ describe('handleEmailSweep', () => {
     const body = (await response.json()) as Record<string, unknown>;
     expect(body).toEqual({
       refreshed: 0,
+      rechecked: 0,
       received: 0,
       reminders: 0,
       due: 1,
@@ -519,6 +521,132 @@ describe('enqueueReminders and their delivery', () => {
     expect(sent).toHaveLength(2);
     const days = store.emails.map((e) => Math.round((Date.parse(e.createdAt) - NOW.getTime()) / DAY));
     expect(days).toEqual([0, 2]);
+  });
+});
+
+describe('refreshPaidPayments (a refund whose notification never arrived, ADR-013)', () => {
+  const DAY = 24 * HOUR;
+  function paidSetup(...responses: (Response | Error)[]) {
+    const base = setup();
+    const fetchMock = mercadoPago(...responses);
+    const seen: string[] = [];
+    const refresh = {
+      store: base.store,
+      fetch: fetchMock as unknown as typeof fetch,
+      accessToken: TOKEN,
+      notify: async (payment: { status: PaymentStatus }, previous: PaymentStatus) => void seen.push(`${previous}>${payment.status}`),
+      log: base.log,
+    };
+    return { ...base, fetchMock, refresh, seen };
+  }
+  const paid = (store: FakeStore, orderId = ORDER_ID, paidAt = NOW) =>
+    store.seed({ status: 'APPROVED', mpStatus: 'processed', mpOrderId: orderId, paidAt: paidAt.toISOString() });
+  const refunded = () => answer(order({ status: 'refunded', status_detail: 'refunded' }));
+
+  it('records a refund found at Mercado Pago and passes it on', async () => {
+    const { store, refresh, seen } = paidSetup(refunded());
+    paid(store);
+    expect(await refreshPaidPayments(refresh, new Date(NOW.getTime() + 7 * HOUR))).toBe(1);
+    expect(store.payments[0]).toMatchObject({ status: 'REFUNDED', mpStatus: 'refunded' });
+    expect(seen).toEqual(['APPROVED>REFUNDED']);
+  });
+
+  it('a payment that is still paid counts as no change, and is not looked at again for six hours', async () => {
+    const { store, fetchMock, refresh } = paidSetup(answer(order()));
+    paid(store);
+    store.clock = new Date(NOW.getTime() + 7 * HOUR);
+    expect(await refreshPaidPayments(refresh, store.clock)).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await refreshPaidPayments(refresh, new Date(store.clock.getTime() + 5 * HOUR))).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await refreshPaidPayments(refresh, new Date(store.clock.getTime() + 6 * HOUR + 1))).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves alone a payment looked at less than six hours ago', async () => {
+    const { store, fetchMock, refresh } = paidSetup(refunded());
+    paid(store);
+    expect(await refreshPaidPayments(refresh, new Date(NOW.getTime() + 6 * HOUR - 1))).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reads three per run, the ones not seen for the longest first, so everyone gets a turn', async () => {
+    const { store, fetchMock, refresh } = paidSetup(answer(order()));
+    const ids = ['A', 'B', 'C', 'D', 'E'].map((letter) => `ORDTST01M6PCN643FNC0HP9DMKKVM8X${letter}`);
+    ids.forEach((id, index) => {
+      const payment = paid(store, id);
+      store.touched.set(payment.id, NOW.getTime() + index);
+    });
+    const asked = () => fetchMock.mock.calls.map(([url]) => String(url).slice(-1));
+    store.clock = new Date(NOW.getTime() + 7 * HOUR);
+    await refreshPaidPayments(refresh, store.clock);
+    expect(asked()).toEqual(['A', 'B', 'C']);
+    await refreshPaidPayments(refresh, new Date(store.clock.getTime() + 1));
+    expect(asked()).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+
+  it('skips what is not paid, has no order, or was paid more than 180 days ago', async () => {
+    const { store, fetchMock, refresh } = paidSetup(refunded());
+    store.seed({ status: 'PENDING', mpOrderId: ORDER_ID });
+    store.seed({ status: 'REFUNDED', mpOrderId: ORDER_ID, paidAt: NOW.toISOString() });
+    store.seed({ status: 'APPROVED', mpOrderId: null, paidAt: NOW.toISOString() });
+    paid(store, ORDER_ID, new Date(NOW.getTime() - 181 * DAY));
+    expect(await refreshPaidPayments(refresh, new Date(NOW.getTime() + 7 * HOUR))).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    // One day inside the window is still read.
+    paid(store, ORDER_ID, new Date(NOW.getTime() - 179 * DAY));
+    expect(await refreshPaidPayments(refresh, new Date(NOW.getTime() + 7 * HOUR))).toBe(1);
+  });
+
+  it('goes on to the next one when Mercado Pago fails for one, and logs no personal data', async () => {
+    const { store, refresh, log } = paidSetup(new Response('oops', { status: 500 }), refunded());
+    const first = paid(store, 'ORDTST01M6PCN643FNC0HP9DMKKVM8XA');
+    paid(store, 'ORDTST01M6PCN643FNC0HP9DMKKVM8XB');
+    expect(await refreshPaidPayments(refresh, new Date(NOW.getTime() + 7 * HOUR))).toBe(1);
+    expect(store.payments.map((p) => p.status)).toEqual(['APPROVED', 'REFUNDED']);
+    expect(log).toHaveBeenCalledWith('payment_refresh_failed', { paymentId: first.id });
+  });
+});
+
+describe('handleEmailSweep: refunds (ADR-013)', () => {
+  const sweep = (deps: Parameters<typeof handleEmailSweep>[2], now = new Date(NOW.getTime() + 7 * HOUR)) =>
+    handleEmailSweep(
+      new Request('https://sieamb.org/api/v1/payments/emails/deliver', { method: 'POST', headers: { authorization: 'Bearer sweep-secret-123' } }),
+      { cronSecret: 'sweep-secret-123', accessToken: TOKEN, now },
+      deps,
+    );
+
+  it('re-reads paid payments and reports what the refunds part did', async () => {
+    const { store, deps } = setup();
+    store.seed({ status: 'APPROVED', mpOrderId: ORDER_ID, paidAt: NOW.toISOString() });
+    const fetchMock = mercadoPago(answer(order({ status: 'refunded', status_detail: 'refunded' })));
+    const sweepRefunds = vi.fn(async () => ({ checked: 2, done: 1, erased: 0 }));
+    const response = await sweep({ ...deps, fetch: fetchMock as unknown as typeof fetch, sweepRefunds });
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ rechecked: 1, refunds: { checked: 2, done: 1, erased: 0 }, errors: [] });
+    expect(sweepRefunds).toHaveBeenCalledTimes(1);
+    expect(store.payments[0]!.status).toBe('REFUNDED');
+  });
+
+  it('a failure in the refunds part is reported and does not stop the e-mails', async () => {
+    const { store, deps, notify, sent } = setup({ failSends: 1 });
+    await notify(store.seed({ status: 'APPROVED' }), 'PENDING');
+    const response = await sweep({
+      ...deps,
+      sweepRefunds: async () => {
+        throw new Error('refunds_store_failed');
+      },
+    });
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ errors: ['refunds'], sent: 1 });
+    expect(body).not.toHaveProperty('refunds');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('where refunds are not switched on, the answer has no refunds part', async () => {
+    const { deps } = setup();
+    expect(await (await sweep(deps)).json()).not.toHaveProperty('refunds');
   });
 });
 

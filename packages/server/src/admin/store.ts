@@ -1,3 +1,4 @@
+import type { PaidWith } from '../payments/mercadoPago';
 import type { PaymentStatus } from '../payments/status';
 
 export type PanelRole = 'ADMIN' | 'ORGANIZER';
@@ -25,7 +26,8 @@ export interface AdminRegistration {
   deletedAt: string | null;
   deletedBy: string | null;
   deletedReason: string | null;
-  payments: { status: PaymentStatus; amountCents: number; paidAt: string | null }[];
+  /** `paidWith`: how it was paid, from the order Mercado Pago last showed (ADR-013). */
+  payments: { status: PaymentStatus; amountCents: number; paidAt: string | null; paidWith?: PaidWith }[];
 }
 
 export interface NewRegistration {

@@ -20,6 +20,7 @@ A working inventory for whoever maintains the site (#381). It describes what is 
 | Who reviews which paper | Reviewers | `submission_reviewers` | The review |
 | Roles and invitations by e-mail | Committee and reviewers | `event_members`, `event_member_invites` | Access to the panel |
 | Payments: amount, state, Mercado Pago's order id and a trimmed copy of the order (states and amounts, no payer data) | Everyone who starts a payment | `payments` | To know who paid. No card number is ever seen or stored by the site |
+| Refunds: amount, reason, who asked and who acted, Mercado Pago's code when it refuses. For a refund by Pix transfer, the **Pix key** the person gives (a CPF, an e-mail, a phone or a random key), erased when the refund is paid or cancelled | People who are refunded | `refunds` | To give the money back and to know who did what (ADR-013). The key is shown only to administrators and never goes into e-mails, notices, logs or the audit trail |
 | E-mails sent: kind, state, time; for the outbox also address and subject (the text is erased once sent) | Everyone who is e-mailed | `payment_emails`, `outbox_emails` | To send once and to retry |
 | Requests to join a registration to an account | The person asking | `registration_link_requests` | To decide the request |
 | Notices shown in the site, with small details such as a paper's title | Account holders | `notifications` | The bell |

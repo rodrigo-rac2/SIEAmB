@@ -50,6 +50,7 @@ describe('PaymentPrompt', () => {
 
   it.each([
     ['already_paid', 409, 'Esta inscrição já está paga.'],
+    ['registration_refunded', 409, 'O pagamento desta inscrição foi reembolsado. Para se inscrever de novo, fale com a organização.'],
     [
       'no_fee_available',
       409,

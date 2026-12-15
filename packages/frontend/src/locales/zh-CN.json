@@ -188,7 +188,8 @@
       "registration_not_found": "未找到此注册，请检查链接。",
       "payment_not_found": "未找到此付款。",
       "invalidLink": "此支付链接无效。",
-      "generic": "操作未能完成，请稍后再试。"
+      "generic": "操作未能完成，请稍后再试。",
+      "registration_refunded": "此注册的付款已退款。如需重新注册，请联系组委会。"
     },
     "return": {
       "title": "付款状态",
@@ -378,12 +379,14 @@
         "PAID": "注册已确认",
         "PENDING": "付款处理中",
         "UNPAID": "等待付款",
+        "REFUNDED": "注册已退款",
         "CANCELLED": "注册已取消"
       },
       "stateBody": {
         "PAID": "已收到付款。无需其他操作。",
         "PENDING": "我们已收到您的付款请求，正在等待确认。Boleto 可能需要几天时间。",
         "UNPAID": "支付注册费后注册才算完成。",
+        "REFUNDED": "付款已退款，本届会议的注册已取消。",
         "CANCELLED": "组委会已取消此注册。如有疑问，请联系组委会。"
       },
       "payCta": "支付注册费",
@@ -622,12 +625,14 @@
       "people": "人员与角色",
       "requests": "申请",
       "announcements": "通知公告",
-      "duplicates": "可能的重复"
+      "duplicates": "可能的重复",
+      "refunds": "退款"
     },
     "states": {
       "PAID": "已付款",
       "PENDING": "付款处理中",
       "UNPAID": "未付款",
+      "REFUNDED": "已退款",
       "CONFIRMED": "组委会已确认",
       "EXEMPT": "免费",
       "CANCELLED": "已取消"
@@ -643,7 +648,7 @@
       "REVIEWER": "评审收到的论文。"
     },
     "registrations": {
-      "counts": "{{total}} 条注册：{{confirmed}} 条已确认，{{pending}} 条付款处理中，{{unpaid}} 条未付款，{{cancelled}} 条已取消。",
+      "counts": "{{total}} 条注册：{{confirmed}} 条已确认，{{pending}} 条付款处理中，{{unpaid}} 条未付款，{{refunded}} 条已退款，{{cancelled}} 条已取消。",
       "state": "状态",
       "payment": "付款",
       "paid": "已付金额",
@@ -664,7 +669,16 @@
       "hasAccount": "有账户",
       "manualNote": "原因：{{reason}}（{{date}}）",
       "deletedNote": "删除于 {{date}}：{{reason}}",
-      "noPapers": "无"
+      "noPapers": "无",
+      "refund": "退款",
+      "refundTitle": "退款 {{amount}}，付款方式：{{how}}",
+      "refundRoute": "退款方式",
+      "refundRouteMercadoPago": "通过 Mercado Pago：款项存入对方的 Mercado Pago 账户",
+      "refundRoutePix": "通过 Pix 转账：对方提供密钥，由管理员转账",
+      "refundWarning": "Mercado Pago 将向对方退还 {{amount}}，注册状态变为“已退款”。此操作无法撤销。",
+      "refundWarningPix": "对方会收到一封索取 Pix 密钥的邮件。只有在 Pix 标记为已支付后，注册状态才变为“已退款”。",
+      "refundYes": "确认退款",
+      "refundOpen": "退款进行中"
     },
     "papers": {
       "counts": "已提交 {{total}} 篇论文，撤回 {{withdrawn}} 篇。",
@@ -818,6 +832,127 @@
       "yesRemove": "是，移除",
       "removed": "重复的报名已移除。已通过邮件通知账户 {{email}}。"
     },
+    "refunds": {
+      "intro": "每笔退款都显示已完成的步骤和接下来要做的事。要发起退款，请在“注册”标签页中对已付款的注册使用“退款”。",
+      "noMercadoPago": "此环境未配置 Mercado Pago：只能通过 Pix 转账退款。",
+      "counts": "{{open}} 笔进行中，{{waiting}} 笔等待您处理，{{done}} 笔已完成。",
+      "show": "显示",
+      "showOpen": "进行中",
+      "showAll": "全部",
+      "empty": "本届会议没有退款。",
+      "emptyOpen": "没有进行中的退款。",
+      "status": {
+        "PROCESSING": "等待 Mercado Pago",
+        "FAILED": "被 Mercado Pago 拒绝",
+        "AWAITING_KEY": "等待 Pix 密钥",
+        "KEY_RECEIVED": "已收到密钥：请转账",
+        "DONE": "已完成",
+        "CANCELLED": "已取消"
+      },
+      "route": {
+        "MERCADO_PAGO": "通过 Mercado Pago 退款",
+        "PIX_TRANSFER": "通过 Pix 转账退款"
+      },
+      "paidWith": {
+        "card": "银行卡",
+        "pix": "Pix",
+        "boleto": "Boleto",
+        "account": "Mercado Pago 余额",
+        "other": "其他方式"
+      },
+      "summary": "{{amount}}，{{date}} 以{{how}}支付",
+      "asked": "由 {{by}} 于 {{date}} 发起。原因：{{reason}}",
+      "askedOutside": "直接在 Mercado Pago 办理，未经过管理面板。记录于 {{date}}。",
+      "stepsTitle": "步骤",
+      "nowTitle": "现在要做什么",
+      "steps": {
+        "asked": "在管理面板中发起退款",
+        "seen": "在 Mercado Pago 办理了退款",
+        "mercadoPago": "Mercado Pago 退还款项",
+        "refused": "Mercado Pago 拒绝了退款",
+        "keyAsked": "已通过邮件向对方索取 Pix 密钥",
+        "keyReceived": "对方提供 Pix 密钥",
+        "pix": "管理员转账并标记为已支付",
+        "closed": "注册已退款并已通知对方",
+        "cancelled": "请求已取消"
+      },
+      "stepState": {
+        "done": "已完成",
+        "current": "当前",
+        "todo": "待办"
+      },
+      "now": {
+        "processing": "暂时无需操作。Mercado Pago 已收到请求，尚未确认。系统每 10 分钟检查一次，完成后会发邮件通知。",
+        "noAnswer": "Mercado Pago 没有响应，目前还不知道款项是否已退还。请使用“在 Mercado Pago 检查”。如果仍然如此，“重新发送请求”会重复同一请求，不会重复退款。",
+        "failed": "没有退还任何款项，注册仍为已付款。请选择：重试、通过 Pix 转账退款，或取消请求。",
+        "awaitingKey": "请等待：{{name}} 已收到一封含有提供 Pix 密钥链接的邮件，密钥到达时您会收到通知。如果对方通过其他方式提供密钥，请使用“填写密钥”。",
+        "keyReceived": "Pix 密钥已到。请转账并将退款标记为已支付：",
+        "doneMercadoPago": "无需操作。Mercado Pago 已退还 {{amount}}，注册显示为“已退款”，并已通过邮件通知对方。",
+        "doneOutside": "无需操作。{{amount}} 的退款直接在 Mercado Pago 办理。注册显示为“已退款”，并已通过邮件通知对方。",
+        "donePix": "无需操作。{{amount}} 的 Pix 已标记为已支付，密钥已删除，注册显示为“已退款”，并已通过邮件通知对方。",
+        "cancelled": "无需操作。请求已取消，没有退还任何款项，注册保持原状。"
+      },
+      "refusalLead": "原因：",
+      "refusal": {
+        "cannot_refund_order": "Mercado Pago 目前不允许对此订单退款。最常见的原因是 Mercado Pago 账户余额不足，或已超过 180 天期限。",
+        "refund_amount_exceeds": "请求的金额超过可退款金额。",
+        "order_not_found": "Mercado Pago 未找到此订单。",
+        "transaction_not_found": "Mercado Pago 未找到此订单。",
+        "invalid_credentials": "Mercado Pago 拒绝了网站的凭据。请联系网站所有者。",
+        "forbidden": "Mercado Pago 拒绝了网站的凭据。请联系网站所有者。",
+        "other": "Mercado Pago 未说明原因。"
+      },
+      "refusalCode": "（代码 {{code}}）",
+      "where": {
+        "card": "款项将退回对方的银行卡账单，时间取决于发卡银行。",
+        "pix": "款项将退回到发出 Pix 的账户。",
+        "boleto": "款项将存入对方的 Mercado Pago 账户。",
+        "account": "款项将退回到付款所用的 Mercado Pago 账户。",
+        "other": "款项将按原付款方式退回。"
+      },
+      "paidBy": "由 {{by}} 于 {{date}} 标记为已支付。{{note}}",
+      "cancelledBy": "由 {{by}} 于 {{date}} 取消。原因：{{reason}}",
+      "keyShown": "Pix 密钥（{{type}}）：",
+      "keyTypes": {
+        "CPF": "CPF",
+        "EMAIL": "电子邮箱",
+        "PHONE": "手机",
+        "RANDOM": "随机密钥"
+      },
+      "keyTypedBy": "由 {{by}} 于 {{date}} 录入。",
+      "keyFromPerson": "由对方于 {{date}} 提供。",
+      "todo": {
+        "pay": "从组委会账户向上面的密钥转账 {{amount}}。",
+        "checkName": "在银行确认之前，请核对收款人姓名是否为 {{name}}。",
+        "mark": "完成后，点击“标记为已支付”。"
+      },
+      "viewOnly": "只有管理员可以处理退款。",
+      "actions": {
+        "check": "在 Mercado Pago 检查",
+        "sendAgain": "重新发送请求",
+        "retry": "重试",
+        "switchToPix": "通过 Pix 退款",
+        "switchYes": "索取 Pix 密钥",
+        "askKeyAgain": "再次索取密钥",
+        "typeKey": "填写密钥",
+        "fixKey": "更正密钥",
+        "markPaid": "标记为已支付",
+        "markPaidYes": "确认已完成 Pix 转账",
+        "cancel": "取消请求",
+        "cancelYes": "取消退款请求",
+        "back": "返回"
+      },
+      "switchConfirm": "{{name}} 将收到一封索取 Pix 密钥的邮件。之后由管理员从组委会账户转账，并将退款标记为已支付。",
+      "keyType": "密钥类型",
+      "key": "Pix 密钥",
+      "paidNote": "Pix 转账的时间和方式",
+      "cancelReason": "取消原因",
+      "paidWarning": "请在向 {{name}} 转账 {{amount}} 之后再确认。注册状态将变为“已退款”，对方会收到通知，此操作无法撤销。",
+      "said": {
+        "stillWaiting": "Mercado Pago 尚未确认。",
+        "keyAskedAgain": "邮件已重新发送。"
+      }
+    },
     "errors": {
       "generic": "出了点问题。请稍后重试。",
       "not_logged_in": "您的会话已结束。请重新登录。",
@@ -868,7 +1003,16 @@
       "not_a_reviewer": "此人在本届会议中没有审稿人角色。",
       "reviewer_is_author": "此人是该论文的作者之一，不能评审该论文。",
       "submission_not_found": "未找到论文，或论文已撤回。",
-      "reviewer_not_found": "此人已不再评审该论文。"
+      "reviewer_not_found": "此人已不再评审该论文。",
+      "refund_not_found": "未找到退款。",
+      "nothing_to_refund": "此注册没有可退款的付款。",
+      "already_refunded": "此付款已退款。",
+      "refund_exists": "此注册已有进行中的退款。请查看“退款”标签页。",
+      "route_not_allowed": "该退款方式不适用于此付款。",
+      "mercado_pago_unavailable": "Mercado Pago 没有响应。请稍后再试。",
+      "wrong_step": "退款已进入其他步骤。请查看当前状态。",
+      "invalid_pix_key": "Pix 密钥无效。请检查类型和密钥。",
+      "payment_update_failed": "无法记录退款。请重试。"
     },
     "announcements": {
       "audience": "接收对象",
@@ -934,7 +1078,50 @@
       "link.approved": "组委会已批准您的申请：该注册现在显示在您的账户中。",
       "link.rejected": "组委会未批准您将报名并入账户的申请。",
       "review.assigned": "您被指定评审第 {{number}} 号论文“{{title}}”。",
-      "review.unassigned": "您不再评审第 {{number}} 号论文“{{title}}”。"
+      "review.unassigned": "您不再评审第 {{number}} 号论文“{{title}}”。",
+      "organiser.refund.started": "已向 Mercado Pago 请求退款 {{amount}}：{{fullName}}。",
+      "organiser.refund.noAnswer": "Mercado Pago 未响应 {{fullName}} 的退款。请在“退款”标签页中检查。",
+      "organiser.refund.done": "{{amount}} 的退款已完成：{{fullName}}。",
+      "organiser.refund.failed": "Mercado Pago 拒绝了 {{fullName}} 的退款。请在“退款”标签页中查看处理办法。",
+      "organiser.refund.keyRequested": "已向 {{fullName}} 索取 Pix 密钥，用于退款 {{amount}}。",
+      "organiser.refund.keyReceived": "已收到 {{fullName}} 的 Pix 密钥。请转账 {{amount}} 并标记为已支付。",
+      "organiser.refund.paid": "{{amount}} 的退款已通过 Pix 支付：{{fullName}}。",
+      "organiser.refund.cancelled": "{{fullName}} 的退款已取消。",
+      "refund.done": "您的注册费 {{amount}} 已退款。",
+      "refund.keyRequest": "请提供您的 Pix 密钥以接收 {{amount}} 的退款。链接已通过邮件发送。",
+      "refund.keyReceived": "我们已收到您用于 {{amount}} 退款的 Pix 密钥。",
+      "refund.paid": "{{amount}} 的退款已通过 Pix 支付。",
+      "refund.cancelled": "{{amount}} 的退款已取消。"
+    }
+  },
+  "refundKey": {
+    "title": "注册费退款",
+    "intro": "{{name}}，{{event}} 组委会将通过 Pix 转账退还您的注册费 {{amount}}。请提供收款密钥。",
+    "type": "密钥类型",
+    "types": {
+      "CPF": "CPF",
+      "EMAIL": "电子邮箱",
+      "PHONE": "手机",
+      "RANDOM": "随机密钥"
+    },
+    "key": "Pix 密钥",
+    "hints": {
+      "CPF": "CPF 的 11 位数字。",
+      "EMAIL": "登记为密钥的电子邮箱。",
+      "PHONE": "带区号的巴西手机号，例如 (83) 99999-9999。",
+      "RANDOM": "银行生成的密钥，包含字母、数字和连字符。"
+    },
+    "ownAccount": "请使用您本人名下账户的密钥。",
+    "send": "提交密钥",
+    "sentTitle": "已收到密钥",
+    "receivedTitle": "我们已有您的密钥",
+    "receivedBody": "组委会将进行转账，完成后您会收到邮件。",
+    "correct": "更正密钥",
+    "privacy": "该密钥仅用于本次退款，付款后即删除。",
+    "errors": {
+      "refund_not_found": "此链接已失效。退款可能已支付或已取消。",
+      "invalid_pix_key": "密钥无效。请检查类型和密钥。",
+      "generic": "无法完成。请稍后再试。"
     }
   }
 }

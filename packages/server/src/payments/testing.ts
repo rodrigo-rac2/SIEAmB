@@ -209,6 +209,21 @@ export class FakeStore implements PaymentStore {
       .map((p) => ({ ...p }));
   }
 
+  async listPaidPayments(paidSince: Date, updatedBefore: Date, limit: number) {
+    return this.payments
+      .filter(
+        (p) =>
+          p.status === 'APPROVED' &&
+          p.mpOrderId &&
+          p.paidAt !== null &&
+          Date.parse(p.paidAt) >= paidSince.getTime() &&
+          (this.touched.get(p.id) ?? Date.parse(p.createdAt)) < updatedBefore.getTime(),
+      )
+      .sort((a, b) => (this.touched.get(a.id) ?? Date.parse(a.createdAt)) - (this.touched.get(b.id) ?? Date.parse(b.createdAt)))
+      .slice(0, limit)
+      .map((p) => ({ ...p }));
+  }
+
   async listReminderCandidates(registeredBefore: Date, _limit: number): Promise<ReminderCandidate[]> {
     if (Date.parse(this.registeredAt) >= registeredBefore.getTime()) return [];
     return this.candidate();

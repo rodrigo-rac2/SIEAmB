@@ -34,3 +34,5 @@ Until this work the repository had no server code. Registrations are written by 
 - Refunds are recorded when Mercado Pago reports them. There is no screen to issue one; it is done in the Mercado Pago panel.
 - The checkout answers 403 to a headless browser, so automated tests go as far as the redirect. Real payments are tried by hand.
 - The fee table covers three categories. Any other category answers "no fee available".
+
+**Later:** refunds from the panel, through Mercado Pago or by a Pix transfer, are in [ADR-013](013-refunds.md) (2026-12-15).

@@ -579,6 +579,35 @@ export async function refreshOpenPayments(deps: RefreshDeps, now: Date, limit = 
   return changed;
 }
 
+/** A paid payment is looked at again this long after the last look. */
+export const PAID_RECHECK_AFTER_MS = 6 * 60 * 60 * 1000;
+/** Mercado Pago refunds a payment up to 180 days after it was approved: older ones are left alone. */
+export const REFUND_WINDOW_MS = 180 * 24 * 60 * 60 * 1000;
+
+/**
+ * Re-reads a few paid payments from Mercado Pago (ADR-013), so a refund made there whose
+ * notification never arrived is still recorded. A few per run: each one is seen a few times a day.
+ */
+export async function refreshPaidPayments(deps: RefreshDeps, now: Date, limit = 3): Promise<number> {
+  const paid = await deps.store.listPaidPayments(
+    new Date(now.getTime() - REFUND_WINDOW_MS),
+    new Date(now.getTime() - PAID_RECHECK_AFTER_MS),
+    limit,
+  );
+  let changed = 0;
+  for (const payment of paid) {
+    if (!payment.mpOrderId) continue;
+    try {
+      const order = await fetchOrder(payment.mpOrderId, deps.accessToken, deps.fetch);
+      const updated = await applyOrderToPayment(payment, order, deps.store, now, deps.notify);
+      if (updated.status !== payment.status) changed += 1;
+    } catch {
+      deps.log('payment_refresh_failed', { paymentId: payment.id });
+    }
+  }
+  return changed;
+}
+
 export interface SweepEnv {
   cronSecret?: string;
   accessToken?: string;
@@ -592,6 +621,8 @@ export interface SweepDeps extends Partial<EmailDeps> {
   log: Log;
   /** Delivers what the general outbox still owes (#217); absent where it is not set up. */
   sweepOutbox?: (now: Date) => Promise<unknown>;
+  /** Looks again at refunds Mercado Pago has not confirmed yet (ADR-013); absent where refunds are off. */
+  sweepRefunds?: (now: Date) => Promise<unknown>;
 }
 
 function sameSecret(given: string, expected: string): boolean {
@@ -604,7 +635,8 @@ function sameSecret(given: string, expected: string): boolean {
  * `POST /api/v1/payments/emails/deliver`, called on a schedule with
  * `Authorization: Bearer <CRON_SECRET>`. In order:
  *
- * 1. re-check open payments at Mercado Pago;
+ * 1. re-check open payments at Mercado Pago, a few paid ones (a refund made there), and the
+ *    refunds still waiting for its confirmation;
  * 2. record "registration received" for recent registrations that have none;
  * 3. record the reminders that are due (only when enabled, and never at night);
  * 4. send what the outbox still owes.
@@ -627,6 +659,7 @@ export async function handleEmailSweep(
   const emailDeps: EmailDeps = { store, mailer, siteUrl, log };
   const result = {
     refreshed: 0,
+    rechecked: 0,
     received: 0,
     reminders: 0,
     due: 0,
@@ -636,7 +669,7 @@ export async function handleEmailSweep(
     mailer: Boolean(mailer),
     errors: [] as string[],
   };
-  const extra: { outbox?: unknown } = {};
+  const extra: { outbox?: unknown; refunds?: unknown } = {};
 
   if (accessToken && deps.fetch) {
     try {
@@ -646,6 +679,21 @@ export async function handleEmailSweep(
       );
     } catch {
       result.errors.push('refresh');
+    }
+    try {
+      result.rechecked = await refreshPaidPayments(
+        { store, fetch: deps.fetch, accessToken, notify: deps.notify, log },
+        now,
+      );
+    } catch {
+      result.errors.push('recheck');
+    }
+  }
+  if (deps.sweepRefunds) {
+    try {
+      extra.refunds = await deps.sweepRefunds(now);
+    } catch {
+      result.errors.push('refunds');
     }
   }
   try {

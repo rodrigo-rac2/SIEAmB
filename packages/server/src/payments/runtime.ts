@@ -4,6 +4,9 @@ import { createPaymentNotifier, type Mailer } from './notifications';
 import type { PaymentNotifier } from './sync';
 import { SupabasePaymentStore } from './supabaseStore';
 import type { PaymentStore } from './store';
+import type { RefundDeps } from '../refunds/flow';
+import { withRefundWatch } from '../refunds/flow';
+import { refundsRuntime } from '../refunds/runtime';
 
 /** What the Vercel entry points read from the environment, in one place. */
 export interface PaymentsRuntime {
@@ -18,6 +21,8 @@ export interface PaymentsRuntime {
     /** Reminders (#187) stay off until someone turns them on for the environment. */
     remindersEnabled: boolean;
   };
+  /** Refunds (ADR-013); undefined where they are not switched on. */
+  refunds?: RefundDeps;
 }
 
 type Env = Record<string, string | undefined>;
@@ -56,6 +61,9 @@ export function paymentsRuntime(env: Env = process.env, now: Date = new Date()):
   const settings = smtpSettings(env);
   const mailer = settings ? createSmtpMailer(settings) : undefined;
   const siteUrl = siteOrigin(env);
+  const refunds = store ? refundsRuntime(env, { payments: store, mailer, siteUrl, log }) : undefined;
+  // Without a sender the e-mails are still recorded, and go out once one is configured.
+  const paymentEmails = store ? createPaymentNotifier({ store, mailer, siteUrl, log }) : undefined;
   return {
     env: {
       accessToken: env.MP_ACCESS_TOKEN || undefined,
@@ -67,8 +75,8 @@ export function paymentsRuntime(env: Env = process.env, now: Date = new Date()):
       fetch,
       store,
       log,
-      // Without a sender the e-mails are still recorded, and go out once one is configured.
-      notify: store ? createPaymentNotifier({ store, mailer, siteUrl, log }) : undefined,
+      // Where refunds are on, a payment that becomes refunded also closes its refund (ADR-013).
+      notify: refunds ? withRefundWatch(refunds, paymentEmails) : paymentEmails,
     },
     emails: {
       store,
@@ -77,5 +85,6 @@ export function paymentsRuntime(env: Env = process.env, now: Date = new Date()):
       cronSecret: env.CRON_SECRET || undefined,
       remindersEnabled: env.REMINDERS_ENABLED === 'true',
     },
+    refunds,
   };
 }

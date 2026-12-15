@@ -188,7 +188,8 @@
       "registration_not_found": "We could not find this registration. Please check the link.",
       "payment_not_found": "We could not find this payment.",
       "invalidLink": "This payment link is not valid.",
-      "generic": "The operation could not be completed. Please try again in a moment."
+      "generic": "The operation could not be completed. Please try again in a moment.",
+      "registration_refunded": "The payment of this registration was refunded. To register again, contact the organisers."
     },
     "return": {
       "title": "Payment status",
@@ -378,12 +379,14 @@
         "PAID": "Registration confirmed",
         "PENDING": "Payment being processed",
         "UNPAID": "Waiting for payment",
+        "REFUNDED": "Registration refunded",
         "CANCELLED": "Registration cancelled"
       },
       "stateBody": {
         "PAID": "Payment received. Nothing else to do.",
         "PENDING": "We received your payment request and are waiting for the confirmation. Boletos can take a few days.",
         "UNPAID": "The registration is only complete once the fee is paid.",
+        "REFUNDED": "The payment was refunded and the registration in this edition was cancelled.",
         "CANCELLED": "The organisers cancelled this registration. If in doubt, contact the organisers."
       },
       "payCta": "Pay the registration",
@@ -622,12 +625,14 @@
       "people": "People and roles",
       "requests": "Requests",
       "announcements": "Announcements",
-      "duplicates": "Possible duplicates"
+      "duplicates": "Possible duplicates",
+      "refunds": "Refunds"
     },
     "states": {
       "PAID": "Paid",
       "PENDING": "Payment being processed",
       "UNPAID": "Not paid",
+      "REFUNDED": "Refunded",
       "CONFIRMED": "Confirmed by the organisers",
       "EXEMPT": "Exempt",
       "CANCELLED": "Cancelled"
@@ -643,7 +648,7 @@
       "REVIEWER": "Reviews the papers they receive."
     },
     "registrations": {
-      "counts": "{{total}} registrations: {{confirmed}} confirmed, {{pending}} with a payment being processed, {{unpaid}} unpaid, {{cancelled}} cancelled.",
+      "counts": "{{total}} registrations: {{confirmed}} confirmed, {{pending}} with a payment being processed, {{unpaid}} unpaid, {{refunded}} refunded, {{cancelled}} cancelled.",
       "state": "Status",
       "payment": "Payment",
       "paid": "Amount paid",
@@ -664,7 +669,16 @@
       "hasAccount": "has an account",
       "manualNote": "Reason: {{reason}} ({{date}})",
       "deletedNote": "Deleted on {{date}}: {{reason}}",
-      "noPapers": "none"
+      "noPapers": "none",
+      "refund": "Refund",
+      "refundTitle": "Refund {{amount}}, paid by {{how}}",
+      "refundRoute": "How to pay it back",
+      "refundRouteMercadoPago": "Through Mercado Pago: the amount goes to the person's Mercado Pago account",
+      "refundRoutePix": "By Pix transfer: the person gives a key and an administrator makes the Pix",
+      "refundWarning": "Mercado Pago returns {{amount}} to the person and the registration becomes Refunded. This cannot be undone.",
+      "refundWarningPix": "The person gets an e-mail asking for the Pix key. The registration only becomes Refunded once the Pix is marked as paid.",
+      "refundYes": "Confirm refund",
+      "refundOpen": "Refund in progress"
     },
     "papers": {
       "counts": "{{total}} papers sent, {{withdrawn}} withdrawn.",
@@ -819,6 +833,127 @@
       "yesRemove": "Yes, remove",
       "removed": "Duplicate registration removed. The account {{email}} was told by e-mail."
     },
+    "refunds": {
+      "intro": "Each refund shows the steps already taken and what is left to do. To start one, use \"Refund\" on the paid registration, in the Registrations tab.",
+      "noMercadoPago": "Mercado Pago is not set up in this environment: only the Pix transfer works.",
+      "counts": "{{open}} in progress, {{waiting}} waiting for you, {{done}} done.",
+      "show": "Show",
+      "showOpen": "In progress",
+      "showAll": "All",
+      "empty": "No refunds in this edition.",
+      "emptyOpen": "No refunds in progress.",
+      "status": {
+        "PROCESSING": "Waiting for Mercado Pago",
+        "FAILED": "Refused by Mercado Pago",
+        "AWAITING_KEY": "Waiting for the Pix key",
+        "KEY_RECEIVED": "Key received: make the Pix",
+        "DONE": "Done",
+        "CANCELLED": "Cancelled"
+      },
+      "route": {
+        "MERCADO_PAGO": "returned through Mercado Pago",
+        "PIX_TRANSFER": "returned by Pix transfer"
+      },
+      "paidWith": {
+        "card": "card",
+        "pix": "Pix",
+        "boleto": "boleto",
+        "account": "Mercado Pago balance",
+        "other": "another method"
+      },
+      "summary": "{{amount}} paid by {{how}} on {{date}}",
+      "asked": "Asked by {{by}} on {{date}}. Reason: {{reason}}",
+      "askedOutside": "Made directly at Mercado Pago, outside the panel. Recorded on {{date}}.",
+      "stepsTitle": "Step by step",
+      "nowTitle": "What to do now",
+      "steps": {
+        "asked": "Refund asked in the panel",
+        "seen": "Refund made at Mercado Pago",
+        "mercadoPago": "Mercado Pago returns the amount",
+        "refused": "Mercado Pago refused the refund",
+        "keyAsked": "Pix key asked of the person by e-mail",
+        "keyReceived": "The person gives the Pix key",
+        "pix": "An administrator makes the Pix and marks it as paid",
+        "closed": "Registration refunded and the person told",
+        "cancelled": "Request cancelled"
+      },
+      "stepState": {
+        "done": "done",
+        "current": "now",
+        "todo": "to do"
+      },
+      "now": {
+        "processing": "Nothing for now. Mercado Pago received the request and has not confirmed it yet. The system checks again every 10 minutes and e-mails you when it is done.",
+        "noAnswer": "Mercado Pago did not answer, and it is not known yet whether the amount was returned. Use \"Check at Mercado Pago\". If it stays like this, \"Send the request again\" repeats the same request, with no risk of refunding twice.",
+        "failed": "No amount was returned and the registration is still paid. Choose: try again, pay back by Pix transfer, or cancel the request.",
+        "awaitingKey": "Wait: {{name}} got an e-mail with the link to give the Pix key, and you will be told when it arrives. If the person gives the key some other way, use \"Enter the key\".",
+        "keyReceived": "The Pix key arrived. Make the transfer and mark the refund as paid:",
+        "doneMercadoPago": "Nothing. Mercado Pago returned {{amount}}, the registration shows as Refunded and the person was told by e-mail.",
+        "doneOutside": "Nothing. The refund of {{amount}} was made directly at Mercado Pago. The registration shows as Refunded and the person was told by e-mail.",
+        "donePix": "Nothing. The Pix of {{amount}} was marked as paid, the key was erased, the registration shows as Refunded and the person was told by e-mail.",
+        "cancelled": "Nothing. The request was cancelled, no amount was returned and the registration stays as it was."
+      },
+      "refusalLead": "Reason:",
+      "refusal": {
+        "cannot_refund_order": "Mercado Pago does not allow this order to be refunded now. The usual causes are not enough balance in the Mercado Pago account and the 180-day limit having passed.",
+        "refund_amount_exceeds": "the amount asked is more than what can be refunded.",
+        "order_not_found": "Mercado Pago did not find this order.",
+        "transaction_not_found": "Mercado Pago did not find this order.",
+        "invalid_credentials": "Mercado Pago refused the site's credentials. Talk to the owner of the site.",
+        "forbidden": "Mercado Pago refused the site's credentials. Talk to the owner of the site.",
+        "other": "Mercado Pago gave no detail."
+      },
+      "refusalCode": "(code {{code}})",
+      "where": {
+        "card": "The amount goes back to the person's card statement, in the time the card issuer takes.",
+        "pix": "The amount goes back to the account the Pix was sent from.",
+        "boleto": "The amount stays in the person's Mercado Pago account.",
+        "account": "The amount goes back to the Mercado Pago account used in the payment.",
+        "other": "The amount goes back the same way the payment was made."
+      },
+      "paidBy": "Marked as paid by {{by}} on {{date}}. {{note}}",
+      "cancelledBy": "Cancelled by {{by}} on {{date}}. Reason: {{reason}}",
+      "keyShown": "Pix key ({{type}}):",
+      "keyTypes": {
+        "CPF": "CPF",
+        "EMAIL": "e-mail",
+        "PHONE": "mobile phone",
+        "RANDOM": "random key"
+      },
+      "keyTypedBy": "Entered by {{by}} on {{date}}.",
+      "keyFromPerson": "Given by the person on {{date}}.",
+      "todo": {
+        "pay": "Make a Pix of {{amount}} to the key above, from the organisers' account.",
+        "checkName": "Before confirming at the bank, check that the receiver's name is {{name}}.",
+        "mark": "Once it is done, click \"Mark as paid\"."
+      },
+      "viewOnly": "Only an administrator can act on refunds.",
+      "actions": {
+        "check": "Check at Mercado Pago",
+        "sendAgain": "Send the request again",
+        "retry": "Try again",
+        "switchToPix": "Pay back by Pix",
+        "switchYes": "Ask for the Pix key",
+        "askKeyAgain": "Send the key request again",
+        "typeKey": "Enter the key",
+        "fixKey": "Correct the key",
+        "markPaid": "Mark as paid",
+        "markPaidYes": "Confirm the Pix was made",
+        "cancel": "Cancel the request",
+        "cancelYes": "Cancel the refund request",
+        "back": "Back"
+      },
+      "switchConfirm": "{{name}} will get an e-mail asking for a Pix key. Then an administrator makes the Pix from the organisers' account and marks the refund as paid.",
+      "keyType": "Type of key",
+      "key": "Pix key",
+      "paidNote": "When and how the Pix was made",
+      "cancelReason": "Reason for cancelling",
+      "paidWarning": "Confirm only after transferring {{amount}} to {{name}}. The registration becomes Refunded, the person is told, and this cannot be undone.",
+      "said": {
+        "stillWaiting": "Mercado Pago has not confirmed yet.",
+        "keyAskedAgain": "E-mail sent again."
+      }
+    },
     "errors": {
       "generic": "Something went wrong. Try again in a moment.",
       "not_logged_in": "Your session has ended. Log in again.",
@@ -869,7 +1004,16 @@
       "not_a_reviewer": "That person does not have the Reviewer role in this edition.",
       "reviewer_is_author": "That person is one of the paper's authors and cannot review it.",
       "submission_not_found": "Paper not found, or already withdrawn.",
-      "reviewer_not_found": "That person no longer reviews this paper."
+      "reviewer_not_found": "That person no longer reviews this paper.",
+      "refund_not_found": "Refund not found.",
+      "nothing_to_refund": "This registration has no payment to refund.",
+      "already_refunded": "This payment was already refunded.",
+      "refund_exists": "This registration already has a refund in progress. See the Refunds tab.",
+      "route_not_allowed": "That way of paying back does not apply to this payment.",
+      "mercado_pago_unavailable": "Mercado Pago did not answer. Try again in a moment.",
+      "wrong_step": "The refund has moved to another step. Check where it stands now.",
+      "invalid_pix_key": "Invalid Pix key. Check the type and the key.",
+      "payment_update_failed": "The refund could not be recorded. Try again."
     },
     "announcements": {
       "audience": "Who receives it",
@@ -935,7 +1079,50 @@
       "link.approved": "The organisers approved your request: the registration now shows in your account.",
       "link.rejected": "The organisers did not approve your request to join the registration to your account.",
       "review.assigned": "You were chosen to review paper no. {{number}}, \"{{title}}\".",
-      "review.unassigned": "You no longer review paper no. {{number}}, \"{{title}}\"."
+      "review.unassigned": "You no longer review paper no. {{number}}, \"{{title}}\".",
+      "organiser.refund.started": "Refund of {{amount}} asked of Mercado Pago: {{fullName}}.",
+      "organiser.refund.noAnswer": "Mercado Pago did not answer the refund of {{fullName}}. Check it in the Refunds tab.",
+      "organiser.refund.done": "Refund of {{amount}} done: {{fullName}}.",
+      "organiser.refund.failed": "Mercado Pago refused the refund of {{fullName}}. See what to do in the Refunds tab.",
+      "organiser.refund.keyRequested": "Pix key asked of {{fullName}} for the refund of {{amount}}.",
+      "organiser.refund.keyReceived": "Pix key of {{fullName}} received. Make the Pix of {{amount}} and mark it as paid.",
+      "organiser.refund.paid": "Refund of {{amount}} paid by Pix: {{fullName}}.",
+      "organiser.refund.cancelled": "Refund of {{fullName}} cancelled.",
+      "refund.done": "The payment of {{amount}} for your registration was refunded.",
+      "refund.keyRequest": "Give your Pix key to receive the refund of {{amount}}. The link was sent by e-mail.",
+      "refund.keyReceived": "We received your Pix key for the refund of {{amount}}.",
+      "refund.paid": "The refund of {{amount}} was paid by Pix.",
+      "refund.cancelled": "The refund of {{amount}} was cancelled."
+    }
+  },
+  "refundKey": {
+    "title": "Registration refund",
+    "intro": "{{name}}, the {{event}} organisers will return {{amount}} of your registration by Pix transfer. Give the key to receive it.",
+    "type": "Type of key",
+    "types": {
+      "CPF": "CPF",
+      "EMAIL": "E-mail",
+      "PHONE": "Mobile phone",
+      "RANDOM": "Random key"
+    },
+    "key": "Pix key",
+    "hints": {
+      "CPF": "The 11 digits of the CPF.",
+      "EMAIL": "The e-mail registered as the key.",
+      "PHONE": "Brazilian mobile number with area code, for example (83) 99999-9999.",
+      "RANDOM": "The key generated by the bank, with letters, numbers and hyphens."
+    },
+    "ownAccount": "Use a key of an account in your name.",
+    "send": "Send key",
+    "sentTitle": "Key received",
+    "receivedTitle": "We already have your key",
+    "receivedBody": "The organisers will make the transfer, and you will get an e-mail once it is done.",
+    "correct": "Correct the key",
+    "privacy": "The key is used for this refund only and is erased after the payment.",
+    "errors": {
+      "refund_not_found": "This link is no longer valid. The refund may already have been paid or cancelled.",
+      "invalid_pix_key": "Invalid key. Check the type and the key.",
+      "generic": "It could not be completed. Try again in a moment."
     }
   }
 }

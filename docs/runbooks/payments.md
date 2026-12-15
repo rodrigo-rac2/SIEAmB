@@ -24,7 +24,33 @@ In the panel, on the registration: "Alterar situação", with a reason. The valu
 
 ## The site says paid and the money is not there
 
-Read `mp_order_id` and look the order up at Mercado Pago. A refund made there comes back to the site as `REFUNDED` (a partial refund still counts as paid), by the notification or by the background job. If the two still disagree after a run of the job, write down both states and set the registration's situation by hand, with the reason.
+Read `mp_order_id` and look the order up at Mercado Pago. A refund made there comes back to the site as `REFUNDED` (a partial refund still counts as paid), by the notification or by the background job, which re-reads each paid order of the last 180 days at most every 6 hours. Where refunds are switched on, it also appears in the "Reembolsos" tab as made outside the panel, and the person and the administrators are told. If the two still disagree after a day, write down both states and set the registration's situation by hand, with the reason.
+
+## Giving the money back (refunds)
+
+**Who:** an Administrador, in the panel. Only where `REFUNDS_ENABLED=true` with `VITE_REFUNDS_ENABLED=true` (ADR-013).
+
+1. In "Inscrições", find the paid registration and click "Reembolsar". Write the reason. For a boleto, choose how: through Mercado Pago (the money lands in the person's Mercado Pago account) or by Pix transfer.
+2. The panel opens the "Reembolsos" tab. Each refund shows its steps and a box, "O que fazer agora". Follow the box.
+
+| The tab says | What it means | What to do |
+|---|---|---|
+| Aguardando o Mercado Pago | Asked, not confirmed yet | Nothing. The job checks every 10 minutes. "Verificar no Mercado Pago" asks now |
+| Aguardando o Mercado Pago, "não respondeu" | The request may or may not have arrived | "Verificar no Mercado Pago", then "Enviar o pedido de novo". The same request is repeated, never a second refund |
+| Recusado pelo Mercado Pago | No money moved; the reason is shown | "Tentar de novo" after fixing the cause (usually balance in the Mercado Pago account), or "Devolver por Pix", or "Cancelar o pedido" |
+| Aguardando a chave Pix | The person got an e-mail with a link to give the key | Wait. "Reenviar o pedido da chave" after a few days; "Informar a chave" if they answered by another channel |
+| Chave recebida: fazer o Pix | The key is shown | Transfer the amount from the organisers' account, **checking the receiver's name at the bank**, then "Marcar como pago" with when and how |
+| Concluído | The registration reads "Reembolsada"; the person was told | Nothing |
+| Cancelado | The request was dropped; the registration is as it was | Nothing. A new refund can be started |
+
+Things to know:
+
+- A refund through Mercado Pago comes out of the balance of the Mercado Pago account. With no balance it is refused (`cannot_refund_order`): add balance and try again, or pay back by Pix.
+- Mercado Pago refunds up to 180 days after the payment.
+- "Marcar como pago" cannot be undone, and the site cannot see the bank account: mark only after the transfer.
+- The Pix key is erased when the refund is paid or cancelled. It is never in an e-mail or a log.
+- A refunded registration cannot be paid again. Someone who comes back registers again or gets a manual status.
+- In the logs the steps are `refund_started`, `refund_refused`, `refund_no_answer`, `refund_switched_to_pix`, `refund_key_received`, `refund_done`, `refund_cancelled`; a line ending in `_failed` (`refund_payment_update_failed`, `refund_staff_notice_failed`, `refund_person_notice_failed`, `refund_recheck_failed`) is something to read. In `audit_logs` every action of an administrator is a line with the refund's id.
 
 ## Reminders
 

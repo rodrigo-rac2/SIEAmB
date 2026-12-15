@@ -14,7 +14,7 @@ Plataforma web do **SIEAmB**, evento científico promovido pela UFCG (Programa d
 
 🗂️ **Backlog:** [GitHub Issues](https://github.com/rodrigo-rac2/SIEAmB/issues) organizadas por [milestones](https://github.com/rodrigo-rac2/SIEAmB/milestones) (ver [Backlog e processo](#backlog-e-processo))
 
-🧭 **Decisões técnicas:** [docs/adr/](docs/adr/) (ADR-001 a ADR-012) · o plano original de agosto de 2026, mantido como histórico, está em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+🧭 **Decisões técnicas:** [docs/adr/](docs/adr/) (ADR-001 a ADR-013) · o plano original de agosto de 2026, mantido como histórico, está em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 
 📌 **Status atual e histórico:** [.claude/context/STATUS.md](.claude/context/STATUS.md) e [.claude/context/HISTORY.md](.claude/context/HISTORY.md)
 
@@ -74,7 +74,7 @@ Contas, trabalhos e painel entraram em produção com o release de 19/11/2026 (P
 - O navegador só **grava a inscrição** direto no banco (inserção anônima, sem leitura). Todo o resto passa por uma função da Vercel, que confere quem está pedindo.
 - **Contas e senhas** ficam no Supabase Auth. **Papéis** são por edição (tabela `event_members`), mais o dono do site (`users.is_platform_admin`).
 - **Todo e-mail** é primeiro uma linha numa tabela de saída e depois é enviado. Um **job em segundo plano**, iniciado pelo próprio banco a cada 10 minutos, reenvia o que falhou, registra os lembretes e confere pagamentos em aberto.
-- Partes novas são **ligadas por ambiente** com um par de variáveis (`VITE_ACCOUNTS_ENABLED` e `ACCOUNTS_ENABLED`, por exemplo). Desligadas, as telas não aparecem e as funções respondem 503.
+- Partes novas são **ligadas por ambiente** com um par de variáveis (`VITE_ACCOUNTS_ENABLED` e `ACCOUNTS_ENABLED`, ou `VITE_REFUNDS_ENABLED` e `REFUNDS_ENABLED`, por exemplo). Desligadas, as telas não aparecem e as funções respondem 503.
 
 ## Estrutura do repositório
 
@@ -91,7 +91,7 @@ SIEAmB/
 │   ├── payments/            #   pedidos, status, webhook do Mercado Pago, job em segundo plano
 │   └── registrations/       #   aviso de inscrição recebida
 ├── docs/
-│   ├── adr/                 # Decisões técnicas (001 a 012): leia antes de mudar como algo funciona
+│   ├── adr/                 # Decisões técnicas (001 a 013): leia antes de mudar como algo funciona
 │   ├── db-backups.md        # Como o backup é feito e como restaurar
 │   └── IMPLEMENTATION_PLAN.md   # Plano de agosto de 2026, mantido como histórico
 ├── packages/

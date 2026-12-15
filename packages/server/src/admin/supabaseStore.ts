@@ -1,4 +1,5 @@
 import { RestError, UNIQUE_VIOLATION, q, type RestClient } from '../core/rest';
+import { paidWith } from '../payments/mercadoPago';
 import type { PaymentStatus } from '../payments/status';
 import {
   RegistrationExistsError,
@@ -44,12 +45,12 @@ interface RegistrationRow {
   deleted_at: string | null;
   deleted_by: string | null;
   deleted_reason: string | null;
-  payments?: { status: PaymentStatus; amount_cents: number; paid_at: string | null }[];
+  payments?: { status: PaymentStatus; amount_cents: number; paid_at: string | null; paid_type: string | null }[];
 }
 
 const REGISTRATION =
   'id,event_id,full_name,email,cpf,passport,country,institution,category,modality,created_at,user_id,created_by,manual_status,manual_reason,manual_by,manual_at,deleted_at,deleted_by,deleted_reason';
-const WITH_PAYMENTS = `${REGISTRATION},payments(status,amount_cents,paid_at)`;
+const WITH_PAYMENTS = `${REGISTRATION},payments(status,amount_cents,paid_at,paid_type:order_snapshot->payments->0->>type)`;
 
 const toRegistration = (row: RegistrationRow): AdminRegistration => ({
   id: row.id,
@@ -72,7 +73,7 @@ const toRegistration = (row: RegistrationRow): AdminRegistration => ({
   deletedAt: row.deleted_at,
   deletedBy: row.deleted_by,
   deletedReason: row.deleted_reason,
-  payments: (row.payments ?? []).map((p) => ({ status: p.status, amountCents: p.amount_cents, paidAt: p.paid_at })),
+  payments: (row.payments ?? []).map((p) => ({ status: p.status, amountCents: p.amount_cents, paidAt: p.paid_at, paidWith: paidWith(p.paid_type) })),
 });
 
 const PATCH: Record<keyof RegistrationPatch, string> = {
