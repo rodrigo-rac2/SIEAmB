@@ -1,12 +1,22 @@
 # SIEAmB — Current Status
 
-> Last updated: 2026-12-14. Update this file whenever something meaningful changes.
-> Decisions: `docs/adr/` (001 to 012). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
+> Last updated: 2026-12-15. Update this file whenever something meaningful changes.
+> Decisions: `docs/adr/` (001 to 013). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
 > The long narrative this file had until 2026-11-17 is kept, word for word, at the end of HISTORY.md.
 
 ## In short
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
+
+**On dev only since 2026-12-15, not released: refunds** (#463 with #464 to #469, pull request #470, ADR-013):
+
+- **What it is:** an Administrador refunds a paid registration from the panel. Card and Pix go back through Mercado Pago; a boleto goes back through Mercado Pago or by a Pix transfer to a key the person gives on a form reached by a link. A "Reembolsos" tab shows each refund step by step, with what to do next. E-mails and notices at every step. A refunded registration reads "Reembolsada" and cannot be paid again. A refund made directly at Mercado Pago is noticed and recorded.
+- **Switch:** `REFUNDS_ENABLED` with `VITE_REFUNDS_ENABLED`, set on Vercel Preview (dev and pull requests) on 2026-12-15. **Not on Production.**
+- **Database:** migrations `20261215010000_refunds` and `20261215020000_refunds_delete_grant`, applied on `sieamb-dev` only.
+- **Tried:** every refunds query against `sieamb-dev`; the browser tests `refunds.spec.ts` on the five browser projects against the preview; one real refund in Mercado Pago's sandbox through the preview (the R$ 30 test card payment of 2026-11-05: returned at once, refund closed, payment `REFUNDED`, a second refund refused). That registration now reads "Reembolsada" on dev, with its refund in the tab.
+- **Not tried, only possible with real money:** a refund of a real Pix, of a real boleto and of a real card on production (Rodrigo has one payment of each kind for this), what Mercado Pago answers when the account has no balance, and how long each kind takes to reach the payer.
+- **For the release:** backup, the two migrations on `sieamb-prod`, the pair of variables on Vercel Production, Rodrigo's go.
+- **Seen while testing, not from this work:** in about 3 of 150 local browser runs a page stayed on "Carregando…" after a login although the server answered every request. Not reproduced on purpose; the daily run on dev will show whether it is real.
 
 **Release of 2026-12-14** (pull request #458, `d803eee`):
 
