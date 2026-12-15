@@ -8,6 +8,15 @@
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
+**Release of 2026-12-14** (pull request #458, `d803eee`):
+
+- **Pix** (#456, pull request #457): the Mercado Pago account was verified and has a Pix key. Mercado Pago lists Pix as active for the production account, and the order excludes no payment method, so nothing was built. The site texts and the payment e-mails say "Pix, cartão ou boleto" in the four languages; the pending reminder also names a Pix code generated and not paid. ADR-004, the READMEs, the payments runbook and the personal data inventory were updated.
+- **Database:** no change, so no backup was taken.
+- **The production build did not start by itself** (#459): ten minutes after the merge Vercel had no deployment for `main`. It was started through Vercel's API for the merge commit.
+- **Checked after:** `/version.json` at the merge commit; the public pages, the registration form, login and the panel answer; the new text is in the live site; the order endpoint refuses an unknown token (404); `e2e-preview` on `main` passed.
+- **Not checked:** Pix on the Mercado Pago page, the counts of registrations and payments before and after, the background job.
+- **Open:** #456 until one real Pix payment is confirmed and refunded (Rodrigo, 2026-12-15); #459.
+
 **Releases of the evening of 2026-12-07** (pull requests #446, `e311926`, and #449, `501e98d`):
 
 - **Panel, Pessoas** (#447, pull request #448, ADR-011 decisions 6 and 7): in the edit form the owner has "Remover" beside each other e-mail, "Tornar principal" beside each confirmed one, and "Adicionar outro e-mail". An address the owner adds counts at once, with no match with the document and no link, and the person is told at the address they log in with. An Administrador who is not the owner keeps the earlier rule. Still refused for everyone: an address with an account of its own or in someone else's list, and one that would put the person twice in a paper.
