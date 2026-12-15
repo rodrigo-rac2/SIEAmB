@@ -33,6 +33,7 @@ export type PaymentErrorCode =
   | 'payment_pending'
   | 'registration_not_found'
   | 'payment_not_found'
+  | 'registration_refunded'
   | 'generic';
 
 const KNOWN_ERRORS: readonly string[] = [
@@ -41,6 +42,7 @@ const KNOWN_ERRORS: readonly string[] = [
   'payment_pending',
   'registration_not_found',
   'payment_not_found',
+  'registration_refunded',
 ];
 
 export class PaymentError extends Error {

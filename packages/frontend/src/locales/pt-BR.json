@@ -188,7 +188,8 @@
       "registration_not_found": "Não encontramos esta inscrição. Confira o link.",
       "payment_not_found": "Não encontramos este pagamento.",
       "invalidLink": "Este link de pagamento não é válido.",
-      "generic": "Não foi possível concluir a operação. Tente novamente em instantes."
+      "generic": "Não foi possível concluir a operação. Tente novamente em instantes.",
+      "registration_refunded": "O pagamento desta inscrição foi reembolsado. Para se inscrever de novo, fale com a organização."
     },
     "return": {
       "title": "Situação do pagamento",
@@ -378,12 +379,14 @@
         "PAID": "Inscrição confirmada",
         "PENDING": "Pagamento em processamento",
         "UNPAID": "Aguardando pagamento",
+        "REFUNDED": "Inscrição reembolsada",
         "CANCELLED": "Inscrição cancelada"
       },
       "stateBody": {
         "PAID": "Pagamento recebido. Nada mais a fazer.",
         "PENDING": "Recebemos seu pedido de pagamento e aguardamos a confirmação. Boletos podem levar alguns dias.",
         "UNPAID": "A inscrição só é concluída com o pagamento da taxa.",
+        "REFUNDED": "O pagamento foi reembolsado e a inscrição nesta edição foi cancelada.",
         "CANCELLED": "A organização cancelou esta inscrição. Em caso de dúvida, fale com a organização."
       },
       "payCta": "Pagar a inscrição",
@@ -622,12 +625,14 @@
       "people": "Pessoas e papéis",
       "requests": "Pedidos",
       "announcements": "Comunicados",
-      "duplicates": "Possíveis duplicados"
+      "duplicates": "Possíveis duplicados",
+      "refunds": "Reembolsos"
     },
     "states": {
       "PAID": "Paga",
       "PENDING": "Pagamento em processamento",
       "UNPAID": "Não paga",
+      "REFUNDED": "Reembolsada",
       "CONFIRMED": "Confirmada pela organização",
       "EXEMPT": "Isenta",
       "CANCELLED": "Cancelada"
@@ -643,7 +648,7 @@
       "REVIEWER": "Avalia os trabalhos que receber."
     },
     "registrations": {
-      "counts": "{{total}} inscrições: {{confirmed}} confirmadas, {{pending}} com pagamento em processamento, {{unpaid}} sem pagamento, {{cancelled}} canceladas.",
+      "counts": "{{total}} inscrições: {{confirmed}} confirmadas, {{pending}} com pagamento em processamento, {{unpaid}} sem pagamento, {{refunded}} reembolsadas, {{cancelled}} canceladas.",
       "state": "Situação",
       "payment": "Pagamento",
       "paid": "Valor pago",
@@ -664,7 +669,16 @@
       "hasAccount": "tem conta",
       "manualNote": "Motivo: {{reason}} ({{date}})",
       "deletedNote": "Apagada em {{date}}: {{reason}}",
-      "noPapers": "nenhum"
+      "noPapers": "nenhum",
+      "refund": "Reembolsar",
+      "refundTitle": "Reembolsar {{amount}}, pago com {{how}}",
+      "refundRoute": "Como devolver",
+      "refundRouteMercadoPago": "Pelo Mercado Pago: o valor fica na conta do Mercado Pago da pessoa",
+      "refundRoutePix": "Por transferência Pix: a pessoa informa uma chave e um administrador faz o Pix",
+      "refundWarning": "O Mercado Pago devolve {{amount}} à pessoa e a inscrição passa a Reembolsada. Isso não pode ser desfeito.",
+      "refundWarningPix": "A pessoa recebe um e-mail pedindo a chave Pix. A inscrição só passa a Reembolsada depois que o Pix for marcado como pago.",
+      "refundYes": "Confirmar reembolso",
+      "refundOpen": "Reembolso em andamento"
     },
     "papers": {
       "counts": "{{total}} trabalhos enviados, {{withdrawn}} retirados.",
@@ -819,6 +833,127 @@
       "yesRemove": "Sim, remover",
       "removed": "Inscrição duplicada removida. A conta {{email}} foi avisada por e-mail."
     },
+    "refunds": {
+      "intro": "Cada reembolso mostra os passos já feitos e o que falta fazer. Para iniciar um, use \"Reembolsar\" na inscrição paga, na aba Inscrições.",
+      "noMercadoPago": "O Mercado Pago não está configurado neste ambiente: só a devolução por Pix funciona.",
+      "counts": "{{open}} em andamento, {{waiting}} aguardando uma ação sua, {{done}} concluídos.",
+      "show": "Mostrar",
+      "showOpen": "Em andamento",
+      "showAll": "Todos",
+      "empty": "Nenhum reembolso nesta edição.",
+      "emptyOpen": "Nenhum reembolso em andamento.",
+      "status": {
+        "PROCESSING": "Aguardando o Mercado Pago",
+        "FAILED": "Recusado pelo Mercado Pago",
+        "AWAITING_KEY": "Aguardando a chave Pix",
+        "KEY_RECEIVED": "Chave recebida: fazer o Pix",
+        "DONE": "Concluído",
+        "CANCELLED": "Cancelado"
+      },
+      "route": {
+        "MERCADO_PAGO": "devolução pelo Mercado Pago",
+        "PIX_TRANSFER": "devolução por transferência Pix"
+      },
+      "paidWith": {
+        "card": "cartão",
+        "pix": "Pix",
+        "boleto": "boleto",
+        "account": "saldo do Mercado Pago",
+        "other": "outro meio"
+      },
+      "summary": "{{amount}} pago com {{how}} em {{date}}",
+      "asked": "Pedido por {{by}} em {{date}}. Motivo: {{reason}}",
+      "askedOutside": "Feito diretamente no Mercado Pago, fora do painel. Registrado em {{date}}.",
+      "stepsTitle": "Passo a passo",
+      "nowTitle": "O que fazer agora",
+      "steps": {
+        "asked": "Reembolso pedido no painel",
+        "seen": "Reembolso feito no Mercado Pago",
+        "mercadoPago": "Mercado Pago devolve o valor",
+        "refused": "Mercado Pago recusou a devolução",
+        "keyAsked": "Chave Pix pedida à pessoa por e-mail",
+        "keyReceived": "Pessoa informa a chave Pix",
+        "pix": "Administrador faz o Pix e marca como pago",
+        "closed": "Inscrição reembolsada e pessoa avisada",
+        "cancelled": "Pedido cancelado"
+      },
+      "stepState": {
+        "done": "feito",
+        "current": "agora",
+        "todo": "a fazer"
+      },
+      "now": {
+        "processing": "Nada por enquanto. O Mercado Pago recebeu o pedido e ainda não confirmou. O sistema verifica de novo a cada 10 minutos e avisa por e-mail quando concluir.",
+        "noAnswer": "O Mercado Pago não respondeu, e ainda não se sabe se o valor foi devolvido. Use \"Verificar no Mercado Pago\". Se continuar assim, \"Enviar o pedido de novo\" repete o mesmo pedido, sem risco de devolver duas vezes.",
+        "failed": "Nenhum valor foi devolvido e a inscrição continua paga. Escolha: tentar de novo, devolver por transferência Pix ou cancelar o pedido.",
+        "awaitingKey": "Aguarde: {{name}} recebeu um e-mail com o link para informar a chave Pix, e você será avisado quando ela chegar. Se a pessoa passar a chave por outro meio, use \"Informar a chave\".",
+        "keyReceived": "A chave Pix chegou. Faça a transferência e marque o reembolso como pago:",
+        "doneMercadoPago": "Nada. O Mercado Pago devolveu {{amount}}, a inscrição aparece como Reembolsada e a pessoa foi avisada por e-mail.",
+        "doneOutside": "Nada. O reembolso de {{amount}} foi feito diretamente no Mercado Pago. A inscrição aparece como Reembolsada e a pessoa foi avisada por e-mail.",
+        "donePix": "Nada. O Pix de {{amount}} foi marcado como pago, a chave foi apagada, a inscrição aparece como Reembolsada e a pessoa foi avisada por e-mail.",
+        "cancelled": "Nada. O pedido foi cancelado, nenhum valor foi devolvido e a inscrição continua como estava."
+      },
+      "refusalLead": "Motivo:",
+      "refusal": {
+        "cannot_refund_order": "o Mercado Pago não permite reembolsar este pedido agora. As causas mais comuns são saldo insuficiente na conta do Mercado Pago e o prazo de 180 dias vencido.",
+        "refund_amount_exceeds": "o valor pedido é maior que o disponível para reembolso.",
+        "order_not_found": "o Mercado Pago não encontrou este pedido.",
+        "transaction_not_found": "o Mercado Pago não encontrou este pedido.",
+        "invalid_credentials": "o Mercado Pago recusou as credenciais do site. Fale com o dono do site.",
+        "forbidden": "o Mercado Pago recusou as credenciais do site. Fale com o dono do site.",
+        "other": "o Mercado Pago não detalhou o motivo."
+      },
+      "refusalCode": "(código {{code}})",
+      "where": {
+        "card": "O valor volta na fatura do cartão da pessoa, no prazo do banco emissor.",
+        "pix": "O valor volta para a conta de onde o Pix foi enviado.",
+        "boleto": "O valor fica na conta do Mercado Pago da pessoa.",
+        "account": "O valor volta para a conta do Mercado Pago usada no pagamento.",
+        "other": "O valor volta pelo mesmo meio usado no pagamento."
+      },
+      "paidBy": "Marcado como pago por {{by}} em {{date}}. {{note}}",
+      "cancelledBy": "Cancelado por {{by}} em {{date}}. Motivo: {{reason}}",
+      "keyShown": "Chave Pix ({{type}}):",
+      "keyTypes": {
+        "CPF": "CPF",
+        "EMAIL": "e-mail",
+        "PHONE": "celular",
+        "RANDOM": "chave aleatória"
+      },
+      "keyTypedBy": "Registrada por {{by}} em {{date}}.",
+      "keyFromPerson": "Informada pela pessoa em {{date}}.",
+      "todo": {
+        "pay": "Faça um Pix de {{amount}} para a chave acima, pela conta da organização.",
+        "checkName": "Antes de confirmar no banco, confira se o nome do recebedor é {{name}}.",
+        "mark": "Depois de feito, clique em \"Marcar como pago\"."
+      },
+      "viewOnly": "Só um administrador pode agir nos reembolsos.",
+      "actions": {
+        "check": "Verificar no Mercado Pago",
+        "sendAgain": "Enviar o pedido de novo",
+        "retry": "Tentar de novo",
+        "switchToPix": "Devolver por Pix",
+        "switchYes": "Pedir a chave Pix",
+        "askKeyAgain": "Reenviar o pedido da chave",
+        "typeKey": "Informar a chave",
+        "fixKey": "Corrigir a chave",
+        "markPaid": "Marcar como pago",
+        "markPaidYes": "Confirmar que o Pix foi feito",
+        "cancel": "Cancelar o pedido",
+        "cancelYes": "Cancelar o pedido de reembolso",
+        "back": "Voltar"
+      },
+      "switchConfirm": "{{name}} receberá um e-mail pedindo uma chave Pix. Depois, um administrador faz o Pix pela conta da organização e marca o reembolso como pago.",
+      "keyType": "Tipo de chave",
+      "key": "Chave Pix",
+      "paidNote": "Quando e como o Pix foi feito",
+      "cancelReason": "Motivo do cancelamento",
+      "paidWarning": "Confirme só depois de transferir {{amount}} para {{name}}. A inscrição passa a Reembolsada, a pessoa é avisada e isso não pode ser desfeito.",
+      "said": {
+        "stillWaiting": "O Mercado Pago ainda não confirmou.",
+        "keyAskedAgain": "E-mail reenviado."
+      }
+    },
     "errors": {
       "generic": "Algo deu errado. Tente de novo em instantes.",
       "not_logged_in": "Sua sessão terminou. Entre de novo.",
@@ -869,7 +1004,16 @@
       "not_a_reviewer": "Essa pessoa não tem o papel de Avaliador nesta edição.",
       "reviewer_is_author": "Essa pessoa é um dos autores do trabalho e não pode avaliá-lo.",
       "submission_not_found": "Trabalho não encontrado, ou já retirado.",
-      "reviewer_not_found": "Essa pessoa já não avalia este trabalho."
+      "reviewer_not_found": "Essa pessoa já não avalia este trabalho.",
+      "refund_not_found": "Reembolso não encontrado.",
+      "nothing_to_refund": "Esta inscrição não tem pagamento a reembolsar.",
+      "already_refunded": "Este pagamento já foi reembolsado.",
+      "refund_exists": "Esta inscrição já tem um reembolso em andamento. Veja a aba Reembolsos.",
+      "route_not_allowed": "Esse meio de devolução não vale para este pagamento.",
+      "mercado_pago_unavailable": "O Mercado Pago não respondeu. Tente de novo em instantes.",
+      "wrong_step": "O reembolso já mudou de etapa. Confira a situação atual.",
+      "invalid_pix_key": "Chave Pix inválida. Confira o tipo e a chave.",
+      "payment_update_failed": "Não foi possível registrar o reembolso. Tente de novo."
     },
     "announcements": {
       "audience": "Quem recebe",
@@ -935,7 +1079,50 @@
       "link.approved": "A organização aprovou seu pedido: a inscrição agora aparece na sua conta.",
       "link.rejected": "A organização não aprovou seu pedido para reunir a inscrição à sua conta.",
       "review.assigned": "Você foi indicado(a) para avaliar o trabalho nº {{number}}, \"{{title}}\".",
-      "review.unassigned": "Você não avalia mais o trabalho nº {{number}}, \"{{title}}\"."
+      "review.unassigned": "Você não avalia mais o trabalho nº {{number}}, \"{{title}}\".",
+      "organiser.refund.started": "Reembolso de {{amount}} pedido ao Mercado Pago: {{fullName}}.",
+      "organiser.refund.noAnswer": "O Mercado Pago não respondeu ao reembolso de {{fullName}}. Verifique na aba Reembolsos.",
+      "organiser.refund.done": "Reembolso de {{amount}} concluído: {{fullName}}.",
+      "organiser.refund.failed": "O Mercado Pago recusou o reembolso de {{fullName}}. Veja o que fazer na aba Reembolsos.",
+      "organiser.refund.keyRequested": "Chave Pix pedida a {{fullName}} para o reembolso de {{amount}}.",
+      "organiser.refund.keyReceived": "Chave Pix de {{fullName}} recebida. Faça o Pix de {{amount}} e marque como pago.",
+      "organiser.refund.paid": "Reembolso de {{amount}} por Pix pago: {{fullName}}.",
+      "organiser.refund.cancelled": "Reembolso de {{fullName}} cancelado.",
+      "refund.done": "O pagamento de {{amount}} da sua inscrição foi reembolsado.",
+      "refund.keyRequest": "Informe sua chave Pix para receber o reembolso de {{amount}}. O link foi enviado por e-mail.",
+      "refund.keyReceived": "Recebemos sua chave Pix para o reembolso de {{amount}}.",
+      "refund.paid": "O reembolso de {{amount}} foi pago por Pix.",
+      "refund.cancelled": "O reembolso de {{amount}} foi cancelado."
+    }
+  },
+  "refundKey": {
+    "title": "Reembolso da inscrição",
+    "intro": "{{name}}, a organização do {{event}} vai devolver {{amount}} da sua inscrição por transferência Pix. Informe a chave para receber.",
+    "type": "Tipo de chave",
+    "types": {
+      "CPF": "CPF",
+      "EMAIL": "E-mail",
+      "PHONE": "Celular",
+      "RANDOM": "Chave aleatória"
+    },
+    "key": "Chave Pix",
+    "hints": {
+      "CPF": "Os 11 dígitos do CPF.",
+      "EMAIL": "O e-mail cadastrado como chave.",
+      "PHONE": "Celular com DDD, por exemplo (83) 99999-9999.",
+      "RANDOM": "A chave gerada pelo banco, com letras, números e hifens."
+    },
+    "ownAccount": "Use uma chave de uma conta em seu nome.",
+    "send": "Enviar chave",
+    "sentTitle": "Chave recebida",
+    "receivedTitle": "Já recebemos sua chave",
+    "receivedBody": "A organização fará a transferência, e você receberá um e-mail quando ela for feita.",
+    "correct": "Corrigir a chave",
+    "privacy": "A chave é usada apenas neste reembolso e é apagada depois do pagamento.",
+    "errors": {
+      "refund_not_found": "Este link não é mais válido. O reembolso pode já ter sido pago ou cancelado.",
+      "invalid_pix_key": "Chave inválida. Confira o tipo e a chave.",
+      "generic": "Não foi possível concluir. Tente de novo em instantes."
     }
   }
 }

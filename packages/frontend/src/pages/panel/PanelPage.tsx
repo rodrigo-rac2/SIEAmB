@@ -1,7 +1,7 @@
 import { formatCpf, maskCpf } from '@sieamb/shared';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/shared/PageHeader';
 import { PasswordInput } from '../../components/shared/PasswordInput';
 import { Processing } from '../../components/shared/Processing';
@@ -37,6 +37,11 @@ import {
   fetchPanelPapers,
   fetchPanelRegistrations,
   fetchPanelRequests,
+  fetchRefunds,
+  refundNeedsAction,
+  refundsEnabled,
+  startRefund,
+  type RefundRoute,
   remindRegistration,
   remindRegistrations,
   removeMember,
@@ -65,54 +70,21 @@ import '../account/Account.css';
 import './Panel.css';
 import { CountrySelect } from '../../components/shared/CountrySelect';
 import { Loading, PageLoading } from '../../components/shared/Loading';
+import { RefundsTab } from './RefundsTab';
+import { Problem, day, money, useLoad, type TabProps } from './shared';
 
-export type PanelTab = 'registrations' | 'papers' | 'people' | 'announcements' | 'requests' | 'duplicates';
+export type PanelTab = 'registrations' | 'papers' | 'people' | 'announcements' | 'requests' | 'duplicates' | 'refunds';
 
-const TABS: { tab: PanelTab; path: string; adminOnly?: boolean }[] = [
+const TABS: { tab: PanelTab; path: string; adminOnly?: boolean; refunds?: boolean }[] = [
   { tab: 'registrations', path: '' },
   { tab: 'papers', path: '/trabalhos' },
   { tab: 'people', path: '/pessoas' },
   { tab: 'announcements', path: '/comunicados' },
   { tab: 'requests', path: '/pedidos', adminOnly: true },
   { tab: 'duplicates', path: '/duplicados', adminOnly: true },
+  // Refunds (ADR-013): everyone with a role follows them, administrators act. Only where they are switched on.
+  { tab: 'refunds', path: '/reembolsos', refunds: true },
 ];
-
-const day = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'America/Fortaleza' }).format(new Date(iso));
-const money = (cents: number, locale: string) =>
-  new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(cents / 100);
-
-interface TabProps {
-  token: string;
-  slug: string;
-  /** Turns a failure into the text to show. */
-  message: (err: unknown) => string;
-}
-
-function useLoad<T>(load: () => Promise<T>, message: (err: unknown) => string) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      setData(await load());
-      setError(null);
-    } catch (err) {
-      setError(message(err));
-    }
-  }, [load, message]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  return { data, error, setError, reload };
-}
-
-function Problem({ text }: { text: string | null }) {
-  return text ? (
-    <p className="reg-form__error reg-form__error--global" role="alert">
-      {text}
-    </p>
-  ) : null;
-}
 
 // ───────────────────────────── Registrations ─────────────────────────────
 
@@ -124,7 +96,11 @@ function RegistrationActions({
   message,
 }: TabProps & { registration: PanelRegistration; onDone: () => Promise<void> }) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<'status' | 'delete' | null>(null);
+  const locale = useLocale();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<'status' | 'delete' | 'refund' | null>(null);
+  // A boleto can be paid back by a Pix transfer from the start (ADR-013); everything else goes back through Mercado Pago.
+  const [route, setRoute] = useState<RefundRoute>('MERCADO_PAGO');
   const [status, setStatus] = useState<ManualStatus | ''>(registration.manual?.status ?? 'CONFIRMED');
   const [reason, setReason] = useState('');
   const [confirmPaid, setConfirmPaid] = useState(false);
@@ -165,7 +141,61 @@ function RegistrationActions({
         <button className="account__button account__button--quiet" type="button" onClick={() => setMode('delete')}>
           {t('panel.registrations.delete')}
         </button>
+        {refundsEnabled() && registration.canRefund && (
+          <button className="account__button account__button--quiet" type="button" data-testid="refund-open" onClick={() => setMode('refund')}>
+            {t('panel.registrations.refund')}
+          </button>
+        )}
       </span>
+    );
+  }
+  if (mode === 'refund') {
+    const refundId = `refund-reason-${registration.id}`;
+    const amount = registration.paidCents !== null ? money(registration.paidCents, locale) : '';
+    const submitRefund = async (e: FormEvent) => {
+      e.preventDefault();
+      setBusy(true);
+      setError(null);
+      try {
+        await startRefund(token, slug, registration.id, reason, route);
+        // Whatever came of it (done, refused, waiting for a key), the Reembolsos tab says what is next.
+        navigate(`/${slug}/painel/reembolsos`);
+        return;
+      } catch (err) {
+        setError(message(err));
+      }
+      setBusy(false);
+    };
+    return (
+      <form className="panel__inline" onSubmit={(e) => void submitRefund(e)} data-testid="refund-start-form">
+        <strong>{t('panel.registrations.refundTitle', { amount, how: t(`panel.refunds.paidWith.${registration.paidWith ?? 'other'}`) })}</strong>
+        {registration.paidWith === 'boleto' && (
+          <fieldset className="panel__choice">
+            <legend>{t('panel.registrations.refundRoute')}</legend>
+            <label className="reg-form__check">
+              <input type="radio" name={`route-${registration.id}`} checked={route === 'MERCADO_PAGO'} onChange={() => setRoute('MERCADO_PAGO')} />
+              <span>{t('panel.registrations.refundRouteMercadoPago')}</span>
+            </label>
+            <label className="reg-form__check">
+              <input type="radio" name={`route-${registration.id}`} checked={route === 'PIX_TRANSFER'} onChange={() => setRoute('PIX_TRANSFER')} />
+              <span>{t('panel.registrations.refundRoutePix')}</span>
+            </label>
+          </fieldset>
+        )}
+        <label htmlFor={refundId}>{t('panel.registrations.reason')}</label>
+        <input id={refundId} type="text" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+        <p className="panel__meta">{t(route === 'PIX_TRANSFER' ? 'panel.registrations.refundWarningPix' : 'panel.registrations.refundWarning', { amount })}</p>
+        <Problem text={error} />
+        <span className="panel__row-actions">
+          <button className="account__button" type="submit" disabled={busy}>
+            {t('panel.registrations.refundYes')}
+          </button>
+          <button className="account__button account__button--quiet" type="button" disabled={busy} onClick={() => setMode(null)}>
+            {t('common.cancel')}
+          </button>
+          <Processing when={busy} />
+        </span>
+      </form>
     );
   }
   const id = `reason-${registration.id}`;
@@ -451,7 +481,7 @@ function RegistrationsTab(props: TabProps) {
           {t('panel.registrations.state')}
           <select value={state} onChange={(e) => setState(e.target.value)}>
             <option value="">{t('panel.all')}</option>
-            {['PAID', 'CONFIRMED', 'EXEMPT', 'PENDING', 'UNPAID', 'CANCELLED'].map((s) => (
+            {['PAID', 'CONFIRMED', 'EXEMPT', 'PENDING', 'UNPAID', 'REFUNDED', 'CANCELLED'].map((s) => (
               <option key={s} value={s}>
                 {t(`panel.states.${s}`)}
               </option>
@@ -531,6 +561,12 @@ function RegistrationsTab(props: TabProps) {
                     <span className="panel__meta">
                       <br />
                       {t('panel.registrations.manualNote', { reason: r.manual.reason ?? '', date: r.manual.at ? day(r.manual.at, locale) : '' })}
+                    </span>
+                  )}
+                  {refundsEnabled() && r.refund && r.refund.status !== 'DONE' && (
+                    <span className="panel__meta" data-testid="refund-open-note">
+                      <br />
+                      <Link to={`/${slug}/painel/reembolsos`}>{t('panel.registrations.refundOpen')}</Link>
                     </span>
                   )}
                   {r.deleted && (
@@ -2034,6 +2070,9 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
   const [denied, setDenied] = useState(false);
   // How many possible duplicates wait (#370): shown on the tab, to administrators only.
   const [duplicates, setDuplicates] = useState<number | null>(null);
+  // How many refunds wait for an administrator (ADR-013): shown on the tab, to administrators only.
+  const [refundsWaiting, setRefundsWaiting] = useState<number | null>(null);
+  const withRefunds = refundsEnabled();
 
   const message = useCallback(
     (err: unknown) => {
@@ -2077,7 +2116,19 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
     };
   }, [token, event, admin, tab]);
 
-  if (!auth.enabled || denied) return <NotFoundPage />;
+  useEffect(() => {
+    if (!token || !event || !admin || !withRefunds || tab === 'refunds') return;
+    let active = true;
+    // Only the number for the tab; the tab itself loads and reports its own errors.
+    fetchRefunds(token, event.slug)
+      .then((r) => active && setRefundsWaiting(r.canAct ? r.refunds.filter(refundNeedsAction).length : 0))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [token, event, admin, withRefunds, tab]);
+
+  if (!auth.enabled || denied || (tab === 'refunds' && !withRefunds)) return <NotFoundPage />;
   if (!event) return null;
   // The session is still being read: say so, under the page's title (#324).
   if (auth.loading) return <PageLoading title={t('panel.title')} />;
@@ -2091,6 +2142,7 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
   else if (tab === 'announcements') content = <AnnouncementsTab {...props} />;
   else if (tab === 'requests') content = <RequestsTab {...props} />;
   else if (tab === 'duplicates') content = <DuplicatesTab {...props} onCount={setDuplicates} />;
+  else if (tab === 'refunds') content = <RefundsTab {...props} onCount={setRefundsWaiting} />;
   else content = <RegistrationsTab {...props} />;
 
   return (
@@ -2100,11 +2152,14 @@ export function PanelPage({ tab }: { tab: PanelTab }) {
         <div className="container">
           <nav className="panel__tabs" aria-label={t('panel.title')} aria-busy={!roleKnown}>
             {roleKnown &&
-              TABS.filter((x) => !x.adminOnly || admin).map((x) => (
+              TABS.filter((x) => (!x.adminOnly || admin) && (!x.refunds || withRefunds)).map((x) => (
                 <Link key={x.tab} to={`${base}${x.path}`} aria-current={x.tab === tab ? 'page' : undefined}>
                   {t(`panel.tabs.${x.tab}`)}
                   {x.tab === 'duplicates' && duplicates !== null && duplicates > 0 && (
                     <span data-testid="duplicates-count">{` (${duplicates})`}</span>
+                  )}
+                  {x.tab === 'refunds' && refundsWaiting !== null && refundsWaiting > 0 && (
+                    <span data-testid="refunds-count">{` (${refundsWaiting})`}</span>
                   )}
                 </Link>
               ))}

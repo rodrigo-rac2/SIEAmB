@@ -52,6 +52,7 @@ model Event {
   registrations    Registration[]
   preRegistrations PreRegistration[]
   payments         Payment[]
+  refunds          Refund[]
   submissions      Submission[]
   memberInvites    EventMemberInvite[]
   announcements    Announcement[]
@@ -385,6 +386,7 @@ model PreRegistration {
   payments     Payment[]
   emails       PaymentEmail[]
   linkRequests RegistrationLinkRequest[]
+  refunds      Refund[]
 
   // One registration per e-mail and one per account in each event, counted over the
   // registrations that are not deleted: partial unique indexes in the migration SQL (#204).
@@ -428,6 +430,7 @@ model Payment {
   event           Event           @relation(fields: [eventId], references: [id])
   preRegistration PreRegistration @relation(fields: [preRegistrationId], references: [id])
   emails          PaymentEmail[]
+  refunds         Refund[]
 
   @@index([preRegistrationId, status])
   @@map("payments")
@@ -707,6 +710,64 @@ model Announcement {
 
   @@index([eventId, createdAt])
   @@map("announcements")
+}
+
+// ───────────────────────────── Refunds (#463, ADR-013) ─────────────────────────────
+
+enum RefundRoute {
+  MERCADO_PAGO // sent back by Mercado Pago to where the payment came from
+  PIX_TRANSFER // paid by an organiser, by Pix, to a key the person gave
+}
+
+enum RefundStatus {
+  PROCESSING // asked of Mercado Pago, not confirmed yet
+  FAILED // Mercado Pago refused; an organiser tries again or changes the route
+  AWAITING_KEY // the person was asked for a Pix key
+  KEY_RECEIVED // the key is here; an organiser pays and marks it
+  DONE
+  CANCELLED // given up before any money moved
+}
+
+// One refund of one payment. Written only by the server functions through service_role.
+model Refund {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId           String       @map("event_id") @db.Uuid
+  preRegistrationId String       @map("pre_registration_id") @db.Uuid
+  paymentId         String       @map("payment_id") @db.Uuid
+  route             RefundRoute
+  status            RefundStatus
+  amountCents       Int          @map("amount_cents")
+  reason            String
+  // Null when the refund was not asked in the panel: it was seen at Mercado Pago.
+  requestedBy       String?      @map("requested_by") @db.Uuid
+  // Refusals of Mercado Pago so far: each new try uses a new idempotency key.
+  attempts          Int          @default(0)
+  mpRefundId        String?      @map("mp_refund_id")
+  mpError           String?      @map("mp_error") // a code of Mercado Pago, never personal data
+  // Unguessable handle of the form where the person gives the Pix key.
+  keyToken          String?      @unique @map("key_token") @db.Uuid
+  // Personal data: erased when the refund is paid or cancelled.
+  pixKey            String?      @map("pix_key")
+  keyGivenAt        DateTime?    @map("key_given_at")
+  keyGivenBy        String?      @map("key_given_by") @db.Uuid // null: the person, on the form
+  doneAt            DateTime?    @map("done_at")
+  doneBy            String?      @map("done_by") @db.Uuid // null: Mercado Pago confirmed it
+  doneNote          String?      @map("done_note")
+  cancelledAt       DateTime?    @map("cancelled_at")
+  cancelledBy       String?      @map("cancelled_by") @db.Uuid
+  cancelReason      String?      @map("cancel_reason")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at")
+
+  event           Event           @relation(fields: [eventId], references: [id])
+  preRegistration PreRegistration @relation(fields: [preRegistrationId], references: [id])
+  payment         Payment         @relation(fields: [paymentId], references: [id])
+
+  // One refund that stands per payment: a partial unique index in the migration SQL.
+  @@index([eventId, createdAt])
+  @@index([preRegistrationId])
+  @@index([status, updatedAt])
+  @@map("refunds")
 }
 
 // ───────────────────────────── Audit ─────────────────────────────

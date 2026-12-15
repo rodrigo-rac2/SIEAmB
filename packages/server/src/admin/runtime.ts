@@ -7,6 +7,7 @@ import { siteOrigin } from '../payments/runtime';
 import { deliverEmail } from '../payments/notifications';
 import { SupabasePaymentStore } from '../payments/supabaseStore';
 import type { AdminDeps } from './handlers';
+import { refundsRuntime } from '../refunds/runtime';
 import { SupabaseAdminStore } from './supabaseStore';
 
 type Env = Record<string, string | undefined>;
@@ -34,6 +35,7 @@ export function adminRuntime(env: Env = process.env): AdminDeps | null {
       return outcome === 'sent' || outcome === 'skipped' || outcome === 'failed' ? outcome : 'queued';
     },
     store: new SupabaseAdminStore(rest),
+    refunds: refundsRuntime(env, { payments, mailer, siteUrl, log }),
     auth: new SupabaseAuthGateway(url, key),
     outbox: new SupabaseOutbox(rest),
     mailer,

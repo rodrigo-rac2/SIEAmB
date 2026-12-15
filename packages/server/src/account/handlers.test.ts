@@ -581,12 +581,34 @@ describe('me', () => {
     expect(byEvent['2025']).toMatchObject({ state: 'PENDING', payToken: null, paymentId: 'p3', amountCents: 3000 });
   });
 
+  it('a refunded registration reads as refunded, with no pay link and with the payment that says what became of it (ADR-013)', async () => {
+    const { deps, auth, store } = setup();
+    const token = auth.login(USER);
+    store.addProfile(USER);
+    store.addRegistration({
+      email: USER.email,
+      payments: [
+        { id: 'p1', status: 'REJECTED', mpStatus: 'failed', amountCents: 5000 },
+        { id: 'p2', status: 'REFUNDED', mpStatus: 'refunded', amountCents: 7000 },
+      ],
+    });
+    const data = await body(await handleAccount(call('GET', 'me', { token }), 'me', deps));
+    expect(data.registrations[0]).toMatchObject({ state: 'REFUNDED', payToken: null, paymentId: 'p2', amountCents: 7000 });
+  });
+
   it('derives the state from every payment of the registration', () => {
     const base = { id: 'r', eventSlug: '2027', eventName: 'x', category: 'c', modality: 'm', createdAt: '', payToken: 't', manualStatus: null };
     const payment = (status: PaymentStatus) => ({ id: status, status, mpStatus: null, amountCents: 1 });
     expect(registrationState({ ...base, payments: [] })).toBe('UNPAID');
     expect(registrationState({ ...base, payments: [payment('CREATED'), payment('REJECTED')] })).toBe('UNPAID');
-    expect(registrationState({ ...base, payments: [payment('REFUNDED')] })).toBe('UNPAID');
+    // Refunded is its own state: the fee went back and is not owed again (ADR-013).
+    expect(registrationState({ ...base, payments: [payment('REFUNDED')] })).toBe('REFUNDED');
+    expect(registrationState({ ...base, payments: [payment('REJECTED'), payment('REFUNDED'), payment('CREATED')] })).toBe('REFUNDED');
+    // A later payment that is open or paid counts before an older refund.
+    expect(registrationState({ ...base, payments: [payment('REFUNDED'), payment('PENDING')] })).toBe('PENDING');
+    expect(registrationState({ ...base, payments: [payment('REFUNDED'), payment('APPROVED')] })).toBe('PAID');
+    expect(registrationState({ ...base, manualStatus: 'CONFIRMED', payments: [payment('REFUNDED')] })).toBe('PAID');
+    expect(registrationState({ ...base, manualStatus: 'CANCELLED', payments: [payment('REFUNDED')] })).toBe('CANCELLED');
     expect(registrationState({ ...base, payments: [payment('PENDING')] })).toBe('PENDING');
     expect(registrationState({ ...base, payments: [payment('PENDING'), payment('APPROVED')] })).toBe('PAID');
     // An administrator's decision wins over whatever was paid (#219).

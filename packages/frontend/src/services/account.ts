@@ -31,7 +31,7 @@ export function getAuthClient(): SupabaseClient | null {
   return client;
 }
 
-export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'CANCELLED';
+export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'REFUNDED' | 'CANCELLED';
 export type LinkRequestState = 'PENDING' | 'NEEDS_ORGANISER' | null;
 
 export interface AccountUser {

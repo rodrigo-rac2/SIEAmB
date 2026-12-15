@@ -220,6 +220,41 @@ describe('handleMercadoPagoWebhook: recording the payment', () => {
   });
 });
 
+describe('handleMercadoPagoWebhook: refunds (ADR-013)', () => {
+  const refunded = () => answer(order({ status: 'refunded', status_detail: 'refunded' }));
+
+  it('records a refund made at Mercado Pago and passes it on, once', async () => {
+    const { deps, store } = setup(refunded());
+    store.seed({ status: 'APPROVED', mpOrderId: ORDER_ID, mpStatus: 'processed', paidAt: '2026-11-10T12:00:00.000Z' });
+    const seen: string[] = [];
+    const notify = async (payment: { status: string }, previous: string) => void seen.push(`${previous}>${payment.status}`);
+    const body = { type: 'order', action: 'order.refunded', live_mode: true, data: { id: ORDER_ID } };
+    expect((await handleMercadoPagoWebhook(notification({ body }), ENV, { ...deps, notify })).status).toBe(200);
+    expect(store.payments[0]).toMatchObject({ status: 'REFUNDED', mpStatus: 'refunded', mpStatusDetail: 'refunded', paidAt: '2026-11-10T12:00:00.000Z' });
+    expect(seen).toEqual(['APPROVED>REFUNDED']);
+    // The same notification again changes nothing; whoever listens is told it was already refunded.
+    await handleMercadoPagoWebhook(notification({ body }), ENV, { ...deps, notify });
+    expect(store.payments[0]!.status).toBe('REFUNDED');
+    expect(seen).toEqual(['APPROVED>REFUNDED', 'REFUNDED>REFUNDED']);
+  });
+
+  it('a partial refund leaves the payment paid', async () => {
+    const { deps, store } = setup(answer(order({ status: 'processed', status_detail: 'partially_refunded' })));
+    store.seed({ status: 'APPROVED', mpOrderId: ORDER_ID, paidAt: NOW.toISOString() });
+    await handleMercadoPagoWebhook(notification(), ENV, deps);
+    expect(store.payments[0]).toMatchObject({ status: 'APPROVED', mpStatusDetail: 'partially_refunded' });
+  });
+
+  it('a payment refunded by a transfer stays refunded whatever Mercado Pago says afterwards', async () => {
+    for (const after of [order(), order({ status: 'processed', status_detail: 'partially_refunded' }), order({ status: 'action_required', status_detail: 'waiting_payment' }), order({ status: 'canceled', status_detail: 'canceled' })]) {
+      const { deps, store } = setup(answer(after));
+      store.seed({ status: 'REFUNDED', mpOrderId: ORDER_ID, mpStatus: 'processed', paidAt: '2026-11-10T12:00:00.000Z' });
+      expect((await handleMercadoPagoWebhook(notification(), ENV, deps)).status).toBe(200);
+      expect(store.payments[0]).toMatchObject({ status: 'REFUNDED', mpStatus: after.status, paidAt: '2026-11-10T12:00:00.000Z' });
+    }
+  });
+});
+
 describe('handleMercadoPagoWebhook: what it ignores or retries', () => {
   it('acknowledges other topics without calling Mercado Pago', async () => {
     const { deps, fetchMock } = setup();

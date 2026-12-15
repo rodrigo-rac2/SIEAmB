@@ -113,6 +113,8 @@ export async function removeTestData(scope: Scope): Promise<{ users: number; reg
   await api(`/rest/v1/signup_documents?email=like.${like}${age}`, { method: 'DELETE' });
 
   await each(registrations, async (slice) => {
+    // A refund holds its payment and its registration in place (ADR-013): it goes first.
+    await api(`/rest/v1/refunds?pre_registration_id=in.(${slice})`, { method: 'DELETE' });
     // Payment e-mails and link requests go with the payment and the registration (cascade).
     await api(`/rest/v1/payments?pre_registration_id=in.(${slice})`, { method: 'DELETE' });
     await api(`/rest/v1/pre_registrations?id=in.(${slice})`, { method: 'DELETE' });

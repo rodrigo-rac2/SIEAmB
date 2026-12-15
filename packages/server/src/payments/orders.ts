@@ -61,6 +61,11 @@ export async function handleCreateOrder(
     return json(409, { error: 'already_paid' });
   }
 
+  // Refunded (ADR-013): the registration ended there. Paying again goes through the organisers.
+  if (payments.some((payment) => payment.status === 'REFUNDED')) {
+    return json(409, { error: 'registration_refunded' });
+  }
+
   let open = payments.find(isOpen) ?? null;
   if (open?.mpOrderId) {
     const age = env.now.getTime() - Date.parse(open.createdAt);

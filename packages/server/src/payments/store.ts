@@ -129,6 +129,12 @@ export interface PaymentStore {
   // Background job (#187).
   /** Open payments that have an order and were not looked at since `updatedBefore`, stalest first. */
   listOpenPayments(updatedBefore: Date, limit: number): Promise<Payment[]>;
+  /**
+   * Paid payments with an order, paid from `paidSince` on and not looked at since `updatedBefore`,
+   * stalest first: re-read now and then, so a refund made at Mercado Pago is seen even when its
+   * notification never arrived (ADR-013).
+   */
+  listPaidPayments(paidSince: Date, updatedBefore: Date, limit: number): Promise<Payment[]>;
   /** Registrations made before `registeredBefore`, with their payments and the e-mails already owed. */
   listReminderCandidates(registeredBefore: Date, limit: number): Promise<ReminderCandidate[]>;
   /** Registrations made from `since` on, same shape: for the "registration received" safety net (#195). */

@@ -1,5 +1,5 @@
-import { authenticate, isEmail, isWeakPassword, text } from '../account/handlers';
-import type { AuthGateway, AuthUser } from '../account/auth';
+import { isEmail, isWeakPassword, text } from '../account/handlers';
+import type { AuthGateway } from '../account/auth';
 import { emailConfirmUrl, newEmailConfirmToken } from '../account/emailConfirm';
 import { maskEmail, renderAccountEmail } from '../account/emails';
 import { deliverWithin, notifyUsers, sendThroughOutbox, type OutboxDeps, type OutboxMail } from '../core/outbox';
@@ -24,6 +24,10 @@ import {
   type MemberRole,
   type PanelRole,
 } from './store';
+import { audit, context, slugOf, type Context } from './context';
+import type { RefundDeps } from '../refunds/flow';
+import { REFUND_ROUTES } from '../refunds/handlers';
+import type { Refund } from '../refunds/store';
 
 /** What became of a reminder asked for by hand. */
 export type RemindOutcome = 'sent' | 'queued' | 'duplicate' | 'skipped' | 'failed';
@@ -35,6 +39,8 @@ export interface AdminDeps extends OutboxDeps {
    */
   remind?: (registrationId: string, key: string, now: Date, deliver: boolean) => Promise<RemindOutcome>;
   store: AdminStore;
+  /** Refunds (ADR-013); absent where they are not switched on. */
+  refunds?: RefundDeps;
   auth: AuthGateway;
   siteUrl: string;
   log: Log;
@@ -51,59 +57,30 @@ const MANUAL: ManualStatus[] = ['CONFIRMED', 'EXEMPT', 'CANCELLED'];
 const ROLES: MemberRole[] = ['ADMIN', 'ORGANIZER', 'REVIEWER'];
 export const REASON_MIN = 5;
 
-export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'CONFIRMED' | 'EXEMPT' | 'CANCELLED';
+export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'REFUNDED' | 'CONFIRMED' | 'EXEMPT' | 'CANCELLED';
 
-/** What the payments say, before anything an administrator decided. */
-export function paymentState(registration: Pick<AdminRegistration, 'payments'>): 'PAID' | 'PENDING' | 'UNPAID' {
+/**
+ * What the payments say, before anything an administrator decided. A registration whose
+ * payment was refunded is "refunded", not "unpaid": the fee is not owed again (ADR-013).
+ */
+export function paymentState(registration: Pick<AdminRegistration, 'payments'>): 'PAID' | 'PENDING' | 'REFUNDED' | 'UNPAID' {
   const statuses = registration.payments.map((p) => p.status);
   if (statuses.includes('APPROVED')) return 'PAID';
   if (statuses.includes('PENDING')) return 'PENDING';
+  if (statuses.includes('REFUNDED')) return 'REFUNDED';
   return 'UNPAID';
-}
-
-interface Context {
-  user: AuthUser;
-  event: { id: string; slug: string; name: string };
-  role: PanelRole;
-}
-
-/**
- * The logged-in person and their standing in the edition. Someone with no role
- * gets "not found", the same as for an edition that does not exist.
- */
-async function context(
-  request: Request,
-  deps: AdminDeps,
-  eventSlug: unknown,
-  needs: PanelRole = 'ORGANIZER',
-): Promise<Context | { response: Response }> {
-  const auth = await authenticate(request, deps);
-  if ('response' in auth) return auth;
-  const slug = text(eventSlug, 40);
-  const event = slug ? await deps.store.findEvent(slug) : null;
-  const role = event ? await deps.store.roleOf(event.id, auth.user.id) : null;
-  if (!event || !role) return { response: json(404, { error: 'not_found' }) };
-  if (needs === 'ADMIN' && role !== 'ADMIN') return { response: json(403, { error: 'admin_only' }) };
-  return { user: auth.user, event, role };
-}
-
-const slugOf = (request: Request) => new URL(request.url).searchParams.get('eventSlug');
-
-async function audit(deps: AdminDeps, ctx: Context, action: string, entity: string, entityId: string | null, meta: Record<string, unknown> = {}) {
-  try {
-    await deps.store.audit({ actorId: ctx.user.id, action, entity, entityId, meta: { ...meta, eventSlug: ctx.event.slug } });
-  } catch (error) {
-    // The change is done; an audit line that could not be written is logged, loudly.
-    deps.log('audit_failed', { action, error: error instanceof Error ? error.message : 'unknown' });
-  }
 }
 
 // ───────────────────────────── Registrations ─────────────────────────────
 
+/** The refund of a registration that stands, as the registrations list needs it (ADR-013). */
+type RefundMark = Pick<Refund, 'id' | 'status' | 'route'>;
+
 /** A registration as the panel shows it. Documents only go to administrators. */
-function viewRegistration(r: AdminRegistration, role: PanelRole) {
+function viewRegistration(r: AdminRegistration, role: PanelRole, refunds?: Map<string, RefundMark>) {
   const payment = paymentState(r);
   const paid = r.payments.find((p) => p.status === 'APPROVED');
+  const refund = refunds?.get(r.id) ?? null;
   return {
     id: r.id,
     fullName: r.fullName,
@@ -120,6 +97,15 @@ function viewRegistration(r: AdminRegistration, role: PanelRole) {
     payment,
     paidCents: paid?.amountCents ?? null,
     paidAt: paid?.paidAt ?? null,
+    // Refunds (ADR-013), only where they are switched on: how it was paid, the refund that
+    // stands, and whether this person may start one (a paid payment with no refund yet).
+    ...(refunds
+      ? {
+          paidWith: paid?.paidWith ?? null,
+          refund,
+          canRefund: role === 'ADMIN' && !r.deletedAt && Boolean(paid) && !refund,
+        }
+      : {}),
     manual: r.manualStatus
       ? { status: r.manualStatus, reason: r.manualReason, by: r.manualBy, at: r.manualAt }
       : null,
@@ -139,6 +125,16 @@ async function registrations(request: Request, deps: AdminDeps): Promise<Respons
   }
   const live = all.filter((r) => !r.deletedAt);
   const count = (state: RegistrationState) => live.filter((r) => (r.manualStatus ?? paymentState(r)) === state).length;
+  // The refund that stands for each registration: the list is newest first, so the first one found.
+  let refunds: Map<string, RefundMark> | undefined;
+  if (deps.refunds) {
+    refunds = new Map();
+    for (const refund of await deps.refunds.refunds.listRefunds(ctx.event.id)) {
+      if (refund.status !== 'CANCELLED' && !refunds.has(refund.preRegistrationId)) {
+        refunds.set(refund.preRegistrationId, { id: refund.id, status: refund.status, route: refund.route });
+      }
+    }
+  }
   return json(200, {
     role: ctx.role,
     counts: {
@@ -146,10 +142,11 @@ async function registrations(request: Request, deps: AdminDeps): Promise<Respons
       confirmed: count('PAID') + count('CONFIRMED') + count('EXEMPT'),
       pending: count('PENDING'),
       unpaid: count('UNPAID'),
+      refunded: count('REFUNDED'),
       cancelled: count('CANCELLED'),
       deleted: all.length - live.length,
     },
-    registrations: all.map((r) => ({ ...viewRegistration(r, ctx.role), papers: papers.get(r.email) ?? 0 })),
+    registrations: all.map((r) => ({ ...viewRegistration(r, ctx.role, refunds), papers: papers.get(r.email) ?? 0 })),
   });
 }
 
@@ -278,9 +275,9 @@ async function registrationRestore(request: Request, deps: AdminDeps): Promise<R
 /** The Brazilian calendar day: one reminder by hand per registration per day, whoever clicks. */
 const brDay = (now: Date): string => new Date(now.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
 
-/** Only someone who still owes the fee is reminded: not paid, and nothing decided by hand. */
+/** Only someone who still owes the fee is reminded: not paid, not refunded, and nothing decided by hand. */
 const remindable = (r: AdminRegistration): boolean =>
-  !r.deletedAt && !r.manualStatus && paymentState(r) !== 'PAID';
+  !r.deletedAt && !r.manualStatus && (paymentState(r) === 'UNPAID' || paymentState(r) === 'PENDING');
 
 async function remind(request: Request, deps: AdminDeps): Promise<Response> {
   const body = await readJsonObject(request);
@@ -1404,6 +1401,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   audiences: { GET: audiences },
   announce: { POST: announce },
   announcements: { GET: announcements },
+  ...REFUND_ROUTES,
 };
 
 /** One Vercel function serves the organisation area: `/api/v1/admin/<action>`. */

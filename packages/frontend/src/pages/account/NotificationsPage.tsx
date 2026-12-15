@@ -18,6 +18,9 @@ export function noticeLink(notice: SiteNotification): string | null {
   if (notice.kind.startsWith('organiser.submission.')) return `${base}/painel/trabalhos`;
   if (notice.kind.startsWith('review.')) return `${base}/avaliacoes`;
   if (notice.kind === 'organiser.registration.new') return `${base}/painel`;
+  // Refunds (ADR-013): the organisers go to the tab that says what is next, the person to their registration.
+  if (notice.kind.startsWith('organiser.refund.')) return `${base}/painel/reembolsos`;
+  if (notice.kind.startsWith('refund.')) return `${base}/minha-area`;
   if (notice.kind === 'member.added' || notice.kind.startsWith('link.')) return `${base}/minha-area`;
   return null;
 }
