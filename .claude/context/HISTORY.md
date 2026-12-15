@@ -2,6 +2,14 @@
 
 Append a dated entry per working session. Newest first.
 
+## 2026-12-14 — Pix, release to production
+
+- Rodrigo said the Mercado Pago account was verified and a Pix key registered. Asking Mercado Pago with the production token showed Pix active for the account (it was not on 2026-11-05); the sandbox account has none. The order never excluded a payment method, so only the texts were behind.
+- **#456 (pull request #457):** "Pix, cartão ou boleto" in the site texts and the payment e-mails, four languages; ADR-004 decision 2 rewritten; READMEs, payments runbook, personal data inventory. The news item of the day registrations opened keeps its published text.
+- **Release** (pull request #458, `d803eee`), on Rodrigo's go, no migration. Vercel created no production build after the merge; one was started through its API (#459). Production checked after, `e2e-preview` on `main` passed.
+- **Left for 2026-12-15:** one real low-value Pix payment by Rodrigo and its refund. To watch: the status of an order while a Pix code waits, and for how long it keeps the pay link from opening a new order.
+- This page and STATUS.md were updated through #460.
+
 ## 2026-12-07, evening — workflow badges, the owner manages a person's e-mails, two releases
 
 - Rodrigo asked for status badges of the workflows that must keep working: #444, pull request #445, released alone as docs (pull request #446, `e311926`) once GitHub Actions came back from an outage.
