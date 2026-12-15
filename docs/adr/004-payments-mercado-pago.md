@@ -11,7 +11,7 @@ Until this work the repository had no server code. Registrations are written by 
 ## Decisions
 
 1. **Mercado Pago, Checkout Pro, with the Orders API.** The buyer pays on Mercado Pago's own page, so no card data ever touches our code. The developer panel marks the older Preferences API as about to be discontinued, so orders are created with `POST /v1/orders`. The seller account belongs to the empresa júnior.
-2. **Card and boleto. No Pix for now.** A Pix key could not be created on the account (2026-11-05). When it exists, Pix only needs to be allowed in the order, not built.
+2. **Card, boleto and Pix.** Until 2026-12-14 there was no Pix: a Pix key could not be created on the account (2026-11-05). Once the account was verified and had its key, Mercado Pago listed Pix as active for it and nothing was built: the order excludes no payment method, so the checkout offers what the account has (#456). The sandbox account has no Pix, so it is tried in production only.
 3. **The price is decided on the server, never taken from the browser.** `resolveFeeTier` reads the same fixture the public fee table shows (`feeTiers.json`), so the price on screen and the price charged cannot drift. No lot in force, or two overlapping lots, means no order.
 4. **A payment is started with a pay token, not a login.** Every registration has a `pay_token` (uuid). `/:event/inscricoes/pagar?t=<token>` starts or resumes the payment, which is what lets an e-mail carry a "pay now" link. There are no user accounts yet.
 5. **One open payment per registration**, enforced by a partial unique index. A second click returns the same open order. Our payment id is the idempotency key sent to Mercado Pago. An order older than 23 hours is checked and cancelled there before a new one is opened (orders expire after one day).
@@ -28,7 +28,7 @@ Until this work the repository had no server code. Registrations are written by 
 
 ## Consequences
 
-- No Pix means some people will not pay online. Boleto covers part of that.
+- A Pix code that was generated and not paid leaves the order waiting, as a boleto does. For how long it keeps the pay link from opening a new order was not measured (#456).
 - The seller account is new, and Mercado Pago's risk rules are outside our control. Documented options not done yet: the Device ID script, item details with the event date, and the "integration quality" measurement in the panel.
 - A boleto shows a due date three days ahead while the order expires in one day. What happens to a boleto paid after the order expired was never verified (#167).
 - Refunds are recorded when Mercado Pago reports them. There is no screen to issue one; it is done in the Mercado Pago panel.

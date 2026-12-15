@@ -1,6 +1,6 @@
 # SIEAmB — Current Status
 
-> Last updated: 2026-12-07. Update this file whenever something meaningful changes.
+> Last updated: 2026-12-14. Update this file whenever something meaningful changes.
 > Decisions: `docs/adr/` (001 to 012). Session log: `.claude/context/HISTORY.md`. Backlog: GitHub Issues by milestone.
 > The long narrative this file had until 2026-11-17 is kept, word for word, at the end of HISTORY.md.
 
@@ -63,7 +63,7 @@ This table is the one place where the state of each part is kept; the README car
 |---|---|---|
 | Public pages in four languages, two editions | Live | Live |
 | Registration form, saved to the database | Live | Live |
-| Payment by card and boleto (Mercado Pago), return page, pay later link | Live since 2026-11-16 | Sandbox |
+| Payment by Pix (since 2026-12-14, production only), card and boleto (Mercado Pago), return page, pay later link | Live since 2026-11-16 | Sandbox |
 | E-mails: registration received, payment processing, confirmed, failed, reminders | Live since 2026-11-16 | Live |
 | Accounts, Minha área | Live since 2026-11-19 | Live since 2026-11-17 |
 | Papers: send, change, withdraw, Meus trabalhos | Live since 2026-11-19 | Live |
@@ -85,7 +85,7 @@ A part is switched on per deployment by the two variables `VITE_ACCOUNTS_ENABLED
 - **Site**: `/2027/` (current, 24 to 26 March 2027, online) and `/2025/` (archive); the root goes to the current edition; `/2026/` redirects. pt-BR by default, en, es, zh-CN. Per-edition theme (ADR-001).
 - **Content** is files in `packages/frontend/src/data/`: dates, fees (three categories, two lots), thematic areas, team, editais, news, presentation text. All real committee content.
 - **Registration**: the form writes to `pre_registrations` (anonymous insert only, nobody reads it from the browser).
-- **Payment** (ADR-004): Mercado Pago Checkout Pro with the Orders API, account held by the Empresa Júnior de Engenharia Florestal - UFCG. Card and boleto, no Pix. Fee looked up on the server from the same table the page shows.
+- **Payment** (ADR-004): Mercado Pago Checkout Pro with the Orders API, account held by the Empresa Júnior de Engenharia Florestal - UFCG. Card, boleto and, since 2026-12-14, Pix (#456): the account was verified and has a Pix key; the sandbox account has none, so Pix is tried in production only. Fee looked up on the server from the same table the page shows.
 - **E-mails** (ADR-005): Resend over SMTP as `inscricoes@sieamb.org`, replies to the committee's Gmail. Every e-mail is first a row in an outbox, sent at once and retried by the background job. Since 2026-12-01 that includes the account e-mails (sign-up confirmation, new password), which used to be sent once with no record (#388). Reminders are on: 1 and 3 days after registering, then 7 days and 1 day before the end of each fee lot, 08:00 to 20:00 only. The Resend plan was upgraded on 2026-11-17.
 
 ## The submission system (live on production and dev)
@@ -165,7 +165,7 @@ What it changed:
 - One real low-value payment and its refund, and sending the pay link to the people who registered before payments existed (#166). The R$ 30 boleto test and the R$ 70 card test are still to be refunded.
 - A boleto paid after its one-day order expires: is it credited? (#167)
 - The Vercel plan is Pro since 2026-12-07 (#168); we use 8 functions.
-- A Pix key on the Mercado Pago account.
+- One real low-value Pix payment on sieamb.org and its refund (#456).
 - To confirm, from the hand-over checklist (#229): the edital's limits counted by place in the author list; a paper with a reviewer locked for its sender; "Retirar" taken from organisers together with "Alterar"; one manual reminder per person per day; registering with a CPF does not copy it to the account (logged in, the form now takes the document from the account, ADR-010); no unsubscribe link in announcements and reminders.
 - When the committee announces the new schedule: change `closesAt` in `submissionRules.json`.
 - Remove `PAYMENTS_NOW` from Vercel Preview: it was for trying lot 1 before 10 November.

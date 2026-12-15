@@ -64,7 +64,7 @@
     "editalPdf": "Call in PDF",
     "registrationBadge": "Registration is open",
     "registrationTitle": "Secure your place at the {{event}}",
-    "registrationBody": "Register and pay online, by card or boleto.",
+    "registrationBody": "Register and pay online, by Pix, card or boleto.",
     "registrationFees": "See the fees"
   },
   "about": {
@@ -156,7 +156,7 @@
     "submitting": "Submitting…",
     "successTitle": "Registration received!",
     "successBody": "Your registration was recorded successfully. Payment instructions will be sent by email soon. Follow the event news.",
-    "paymentNote": "The fee is paid through Mercado Pago right after you submit the form, by card or boleto.",
+    "paymentNote": "The fee is paid through Mercado Pago right after you submit the form, by Pix, card or boleto.",
     "errors": {
       "invalid_cpf": "Invalid CPF. Check the digits.",
       "invalid_passport": "Invalid passport.",

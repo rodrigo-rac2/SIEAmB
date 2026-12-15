@@ -4,7 +4,7 @@
 
 ## How a payment moves
 
-Mercado Pago Checkout Pro with the Orders API, card and boleto (ADR-004). A registration can have several rows in `payments`, one per attempt. The row keeps the site's `status`, Mercado Pago's own `mp_status` and `mp_status_detail` (the site's `status` is one of `CREATED`, `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED`), the order id `mp_order_id`, and `paid_at`.
+Mercado Pago Checkout Pro with the Orders API: Pix, card and boleto (ADR-004). A registration can have several rows in `payments`, one per attempt. The row keeps the site's `status`, Mercado Pago's own `mp_status` and `mp_status_detail` (the site's `status` is one of `CREATED`, `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED`), the order id `mp_order_id`, and `paid_at`.
 
 The site learns about a payment in two ways: the notification Mercado Pago sends (`/api/v1/payments/webhook/mercadopago`, logged as `mp_webhook_*`), and the background job, which every 10 minutes asks Mercado Pago again about every open payment. A notification that never arrived is therefore repaired by itself within minutes.
 
