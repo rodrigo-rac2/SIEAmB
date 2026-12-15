@@ -82,7 +82,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Sua inscrição no ${d.eventName} aguarda o pagamento`,
         body: (d) => [
           `Recebemos sua inscrição no ${d.eventName}, mas ainda não identificamos o pagamento da taxa.`,
-          'Para concluir a inscrição, faça o pagamento pelo Mercado Pago, com cartão ou boleto, pelo link abaixo.',
+          'Para concluir a inscrição, faça o pagamento pelo Mercado Pago, com Pix, cartão ou boleto, pelo link abaixo.',
           'Se você já pagou, desconsidere esta mensagem: a confirmação chega por e-mail assim que o pagamento for registrado.',
         ],
         linkLabel: 'Pagar a inscrição',
@@ -92,7 +92,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Seu pagamento no ${d.eventName} ainda está pendente`,
         body: (d) => [
           `O pagamento de ${d.amount} da sua inscrição no ${d.eventName} ainda não foi confirmado pelo Mercado Pago.`,
-          'Se você gerou um boleto e ainda não pagou, ele precisa ser pago para a inscrição ser concluída. Depois de pago, um boleto pode levar alguns dias para compensar.',
+          'Se você gerou um boleto ou um código Pix e ainda não pagou, ele precisa ser pago para a inscrição ser concluída. Depois de pago, um boleto pode levar alguns dias para compensar.',
           'Assim que o pagamento for confirmado, você recebe outro e-mail.',
         ],
         linkLabel: 'Acompanhar o pagamento',
@@ -103,7 +103,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         body: (d) => [
           `Sua inscrição no ${d.eventName} ainda não foi paga. O valor atual, de ${d.amount}, vale até ${d.deadline}.`,
           `Depois dessa data, a inscrição passa a custar ${d.nextAmount}.`,
-          'Para garantir o valor atual, faça o pagamento pelo link abaixo, com cartão ou boleto. Se já pagou, desconsidere este aviso.',
+          'Para garantir o valor atual, faça o pagamento pelo link abaixo, com Pix, cartão ou boleto. Se já pagou, desconsidere este aviso.',
         ],
         linkLabel: 'Pagar a inscrição',
         link: (d) => d.payUrl,
@@ -112,7 +112,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `As inscrições do ${d.eventName} encerram em ${d.deadline}`,
         body: (d) => [
           `Sua inscrição no ${d.eventName} ainda não foi paga, e o prazo para o pagamento termina em ${d.deadline}.`,
-          `O valor é de ${d.amount}. Para concluir a inscrição, faça o pagamento pelo link abaixo, com cartão ou boleto.`,
+          `O valor é de ${d.amount}. Para concluir a inscrição, faça o pagamento pelo link abaixo, com Pix, cartão ou boleto.`,
           'Se já pagou, desconsidere este aviso.',
         ],
         linkLabel: 'Pagar a inscrição',
@@ -122,7 +122,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Inscrição recebida (${d.eventName})`,
         body: (d) => [
           `Recebemos sua inscrição no ${d.eventName}.`,
-          'Para concluí-la, falta o pagamento da taxa, que pode ser feito agora ou depois, pelo Mercado Pago, com cartão ou boleto. Guarde este e-mail: o link abaixo é o seu link de pagamento.',
+          'Para concluí-la, falta o pagamento da taxa, que pode ser feito agora ou depois, pelo Mercado Pago, com Pix, cartão ou boleto. Guarde este e-mail: o link abaixo é o seu link de pagamento.',
           'Você receberá outro e-mail assim que o pagamento for confirmado. Se já pagou, desconsidere este aviso.',
         ],
         linkLabel: 'Pagar a inscrição',
@@ -166,7 +166,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Your registration for the ${d.eventName} is waiting for payment`,
         body: (d) => [
           `We received your registration for the ${d.eventName}, but we have not identified the payment of the fee yet.`,
-          'To complete your registration, pay through Mercado Pago, by card or boleto, using the link below.',
+          'To complete your registration, pay through Mercado Pago, by Pix, card or boleto, using the link below.',
           'If you have already paid, please disregard this message: the confirmation arrives by e-mail as soon as the payment is recorded.',
         ],
         linkLabel: 'Pay the registration',
@@ -176,7 +176,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Your payment for the ${d.eventName} is still pending`,
         body: (d) => [
           `The payment of ${d.amount} for your registration for the ${d.eventName} has not been confirmed by Mercado Pago yet.`,
-          'If you generated a boleto and have not paid it, it needs to be paid for the registration to be completed. Once paid, a boleto can take a few days to clear.',
+          'If you generated a boleto or a Pix code and have not paid it, it needs to be paid for the registration to be completed. Once paid, a boleto can take a few days to clear.',
           'You will get another e-mail as soon as the payment is confirmed.',
         ],
         linkLabel: 'Follow the payment',
@@ -187,7 +187,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         body: (d) => [
           `Your registration for the ${d.eventName} has not been paid yet. The current fee of ${d.amount} is valid until ${d.deadline}.`,
           `After that date, registration costs ${d.nextAmount}.`,
-          'To keep the current fee, pay through the link below, by card or boleto. If you have already paid, please disregard this notice.',
+          'To keep the current fee, pay through the link below, by Pix, card or boleto. If you have already paid, please disregard this notice.',
         ],
         linkLabel: 'Pay the registration',
         link: (d) => d.payUrl,
@@ -196,7 +196,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Registration for the ${d.eventName} closes on ${d.deadline}`,
         body: (d) => [
           `Your registration for the ${d.eventName} has not been paid yet, and the deadline for payment is ${d.deadline}.`,
-          `The fee is ${d.amount}. To complete your registration, pay through the link below, by card or boleto.`,
+          `The fee is ${d.amount}. To complete your registration, pay through the link below, by Pix, card or boleto.`,
           'If you have already paid, please disregard this notice.',
         ],
         linkLabel: 'Pay the registration',
@@ -206,7 +206,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Registration received (${d.eventName})`,
         body: (d) => [
           `We received your registration for the ${d.eventName}.`,
-          'To complete it, the fee still has to be paid, now or later, through Mercado Pago, by card or boleto. Keep this e-mail: the link below is your payment link.',
+          'To complete it, the fee still has to be paid, now or later, through Mercado Pago, by Pix, card or boleto. Keep this e-mail: the link below is your payment link.',
           'You will get another e-mail as soon as the payment is confirmed. If you have already paid, please disregard this notice.',
         ],
         linkLabel: 'Pay the registration',
@@ -250,7 +250,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Su inscripción en el ${d.eventName} espera el pago`,
         body: (d) => [
           `Recibimos su inscripción en el ${d.eventName}, pero todavía no identificamos el pago de la tasa.`,
-          'Para completar la inscripción, realice el pago por Mercado Pago, con tarjeta o boleto, por el enlace de abajo.',
+          'Para completar la inscripción, realice el pago por Mercado Pago, con Pix, tarjeta o boleto, por el enlace de abajo.',
           'Si ya pagó, ignore este mensaje: la confirmación llega por correo en cuanto el pago sea registrado.',
         ],
         linkLabel: 'Pagar la inscripción',
@@ -260,7 +260,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Su pago en el ${d.eventName} sigue pendiente`,
         body: (d) => [
           `El pago de ${d.amount} de su inscripción en el ${d.eventName} todavía no fue confirmado por Mercado Pago.`,
-          'Si generó un boleto y aún no lo pagó, debe pagarlo para completar la inscripción. Una vez pagado, un boleto puede tardar algunos días en acreditarse.',
+          'Si generó un boleto o un código Pix y aún no lo pagó, debe pagarlo para completar la inscripción. Una vez pagado, un boleto puede tardar algunos días en acreditarse.',
           'En cuanto el pago sea confirmado, recibirá otro correo.',
         ],
         linkLabel: 'Seguir el pago',
@@ -271,7 +271,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         body: (d) => [
           `Su inscripción en el ${d.eventName} todavía no fue pagada. El valor actual, de ${d.amount}, vale hasta el ${d.deadline}.`,
           `Después de esa fecha, la inscripción pasa a costar ${d.nextAmount}.`,
-          'Para mantener el valor actual, realice el pago por el enlace de abajo, con tarjeta o boleto. Si ya pagó, ignore este aviso.',
+          'Para mantener el valor actual, realice el pago por el enlace de abajo, con Pix, tarjeta o boleto. Si ya pagó, ignore este aviso.',
         ],
         linkLabel: 'Pagar la inscripción',
         link: (d) => d.payUrl,
@@ -280,7 +280,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Las inscripciones del ${d.eventName} cierran el ${d.deadline}`,
         body: (d) => [
           `Su inscripción en el ${d.eventName} todavía no fue pagada, y el plazo para el pago termina el ${d.deadline}.`,
-          `El valor es de ${d.amount}. Para completar la inscripción, realice el pago por el enlace de abajo, con tarjeta o boleto.`,
+          `El valor es de ${d.amount}. Para completar la inscripción, realice el pago por el enlace de abajo, con Pix, tarjeta o boleto.`,
           'Si ya pagó, ignore este aviso.',
         ],
         linkLabel: 'Pagar la inscripción',
@@ -290,7 +290,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `Inscripción recibida (${d.eventName})`,
         body: (d) => [
           `Recibimos su inscripción en el ${d.eventName}.`,
-          'Para completarla, falta el pago de la tasa, que puede hacerse ahora o después, por Mercado Pago, con tarjeta o boleto. Guarde este correo: el enlace de abajo es su enlace de pago.',
+          'Para completarla, falta el pago de la tasa, que puede hacerse ahora o después, por Mercado Pago, con Pix, tarjeta o boleto. Guarde este correo: el enlace de abajo es su enlace de pago.',
           'Recibirá otro correo en cuanto el pago sea confirmado. Si ya pagó, ignore este aviso.',
         ],
         linkLabel: 'Pagar la inscripción',
@@ -334,7 +334,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `您在 ${d.eventName} 的注册尚待付款`,
         body: (d) => [
           `我们已收到您在 ${d.eventName} 的注册，但尚未查到注册费的付款。`,
-          '如需完成注册，请通过下面的链接在 Mercado Pago 使用银行卡或 boleto 付款。',
+          '如需完成注册，请通过下面的链接在 Mercado Pago 使用 Pix、银行卡或 boleto 付款。',
           '如果您已经付款，请忽略此邮件：付款登记后，您会收到确认邮件。',
         ],
         linkLabel: '支付注册费',
@@ -344,7 +344,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `您在 ${d.eventName} 的付款仍未完成`,
         body: (d) => [
           `您在 ${d.eventName} 注册的 ${d.amount} 付款尚未得到 Mercado Pago 的确认。`,
-          '如果您生成了 boleto 但尚未支付，需要完成支付才能完成注册。支付后，boleto 可能需要几天才能到账。',
+          '如果您生成了 boleto 或 Pix 付款码但尚未支付，需要完成支付才能完成注册。支付后，boleto 可能需要几天才能到账。',
           '付款确认后，您会再收到一封邮件。',
         ],
         linkLabel: '查看付款进度',
@@ -355,7 +355,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         body: (d) => [
           `您在 ${d.eventName} 的注册尚未付款。当前注册费为 ${d.amount}，有效期至 ${d.deadline}。`,
           `该日期之后，注册费将调整为 ${d.nextAmount}。`,
-          '如需按当前费用注册，请通过下面的链接使用银行卡或 boleto 付款。如果您已经付款，请忽略此通知。',
+          '如需按当前费用注册，请通过下面的链接使用 Pix、银行卡或 boleto 付款。如果您已经付款，请忽略此通知。',
         ],
         linkLabel: '支付注册费',
         link: (d) => d.payUrl,
@@ -364,7 +364,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `${d.eventName} 注册将于 ${d.deadline} 截止`,
         body: (d) => [
           `您在 ${d.eventName} 的注册尚未付款，付款截止日期为 ${d.deadline}。`,
-          `注册费为 ${d.amount}。如需完成注册，请通过下面的链接使用银行卡或 boleto 付款。`,
+          `注册费为 ${d.amount}。如需完成注册，请通过下面的链接使用 Pix、银行卡或 boleto 付款。`,
           '如果您已经付款，请忽略此通知。',
         ],
         linkLabel: '支付注册费',
@@ -374,7 +374,7 @@ const COPY: Record<Locale, LocaleCopy> = {
         subject: (d) => `已收到注册（${d.eventName}）`,
         body: (d) => [
           `我们已收到您在 ${d.eventName} 的注册。`,
-          '如需完成注册，还需支付注册费。您可以现在或稍后通过 Mercado Pago 使用银行卡或 boleto 付款。请保留此邮件：下面的链接就是您的付款链接。',
+          '如需完成注册，还需支付注册费。您可以现在或稍后通过 Mercado Pago 使用 Pix、银行卡或 boleto 付款。请保留此邮件：下面的链接就是您的付款链接。',
           '付款确认后，您会再收到一封邮件。如果您已经付款，请忽略此通知。',
         ],
         linkLabel: '支付注册费',

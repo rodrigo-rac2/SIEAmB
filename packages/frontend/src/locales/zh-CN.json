@@ -64,7 +64,7 @@
     "editalPdf": "征稿通知 PDF",
     "registrationBadge": "注册已开放",
     "registrationTitle": "立即锁定 {{event}} 的参会名额",
-    "registrationBody": "在线注册并付款，支持银行卡或 boleto。",
+    "registrationBody": "在线注册并付款，支持 Pix、银行卡或 boleto。",
     "registrationFees": "查看费用"
   },
   "about": {
@@ -156,7 +156,7 @@
     "submitting": "提交中…",
     "successTitle": "注册成功！",
     "successBody": "您的注册已成功记录。付款说明将稍后通过电子邮件发送。请关注会议公告。",
-    "paymentNote": "提交表格后即可通过 Mercado Pago 支付注册费，支持银行卡或 boleto。",
+    "paymentNote": "提交表格后即可通过 Mercado Pago 支付注册费，支持 Pix、银行卡或 boleto。",
     "errors": {
       "invalid_cpf": "CPF 无效，请检查号码。",
       "invalid_passport": "护照无效。",

@@ -44,7 +44,7 @@ O SIEAmB é um seminário internacional acadêmico. O site precisa de:
 
 - **Páginas institucionais**: sobre o evento, organização, áreas temáticas, datas, local, contato
 - **Sistema de avisos** (notícias do evento)
-- **Inscrições** de participantes, com pagamento por cartão ou boleto via Mercado Pago e e-mails de confirmação e lembrete
+- **Inscrições** de participantes, com pagamento por Pix, cartão ou boleto via Mercado Pago e e-mails de confirmação e lembrete
 - **Contas**, **submissão de trabalhos** e **avaliação** (a organização indica um ou mais avaliadores por trabalho; a avaliação às cegas para o avaliador está decidida e ainda não construída, [#372](https://github.com/rodrigo-rac2/SIEAmB/issues/372))
 - **Painel da organização**: inscrições, trabalhos, pessoas e papéis, comunicados
 - **Certificados** e **anais** (ainda não construídos)
@@ -59,7 +59,7 @@ Somos os mantenedores deste projeto daqui pra frente — o código precisa ficar
 |---|---|---|
 | Páginas públicas em 4 idiomas, duas edições | ✅ No ar | ✅ |
 | Inscrição gravada no banco | ✅ No ar | ✅ |
-| Pagamento (cartão e boleto, Mercado Pago) e e-mails | ✅ No ar desde 16/11/2026 | ✅ (sandbox) |
+| Pagamento (Pix, cartão e boleto, Mercado Pago) e e-mails | ✅ No ar desde 16/11/2026 | ✅ (sandbox) |
 | Contas, Minha área | ✅ No ar desde 19/11/2026 | ✅ desde 17/11/2026 |
 | Envio de trabalhos, avaliadores, painel da organização, comunicados, notificações | ✅ No ar desde 19/11/2026 | ✅ |
 | Formulário de avaliação, resultados, certificados, anais | Não construído | Não construído |

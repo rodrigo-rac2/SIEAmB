@@ -64,7 +64,7 @@
     "editalPdf": "Convocatoria en PDF",
     "registrationBadge": "Inscripciones abiertas",
     "registrationTitle": "Asegure su lugar en el {{event}}",
-    "registrationBody": "Inscripción y pago en línea, con tarjeta o boleto.",
+    "registrationBody": "Inscripción y pago en línea, con Pix, tarjeta o boleto.",
     "registrationFees": "Ver valores"
   },
   "about": {
@@ -156,7 +156,7 @@
     "submitting": "Enviando…",
     "successTitle": "¡Inscripción recibida!",
     "successBody": "Su inscripción fue registrada con éxito. Las instrucciones de pago serán enviadas por correo electrónico pronto. Siga los avisos del evento.",
-    "paymentNote": "El pago de la tasa se realiza por Mercado Pago justo después de enviar el formulario, con tarjeta o boleto.",
+    "paymentNote": "El pago de la tasa se realiza por Mercado Pago justo después de enviar el formulario, con Pix, tarjeta o boleto.",
     "errors": {
       "invalid_cpf": "CPF inválido. Verifique los dígitos.",
       "invalid_passport": "Pasaporte inválido.",

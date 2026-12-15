@@ -64,7 +64,7 @@
     "editalPdf": "Edital em PDF",
     "registrationBadge": "Inscrições abertas",
     "registrationTitle": "Garanta sua vaga no {{event}}",
-    "registrationBody": "Inscrição e pagamento online, com cartão ou boleto.",
+    "registrationBody": "Inscrição e pagamento online, com Pix, cartão ou boleto.",
     "registrationFees": "Ver valores"
   },
   "about": {
@@ -156,7 +156,7 @@
     "submitting": "Enviando…",
     "successTitle": "Inscrição recebida!",
     "successBody": "Sua inscrição foi registrada com sucesso. As instruções de pagamento serão enviadas por e-mail em breve. Acompanhe os avisos do evento.",
-    "paymentNote": "O pagamento da taxa é feito pelo Mercado Pago logo após o envio do formulário, com cartão ou boleto.",
+    "paymentNote": "O pagamento da taxa é feito pelo Mercado Pago logo após o envio do formulário, com Pix, cartão ou boleto.",
     "errors": {
       "invalid_cpf": "CPF inválido. Confira os dígitos.",
       "invalid_passport": "Passaporte inválido.",
