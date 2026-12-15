@@ -44,7 +44,7 @@ SIEAmB is an international academic seminar. The site needs:
 
 - **Institutional pages**: about the event, organisation, thematic areas, dates, venue, contact
 - **News** of the event
-- **Registration** of participants, with payment by card or boleto through Mercado Pago and confirmation and reminder e-mails
+- **Registration** of participants, with payment by Pix, card or boleto through Mercado Pago and confirmation and reminder e-mails
 - **Accounts**, **paper submission** and **review** (the organisers choose one or more reviewers per paper; a review that is blind for the reviewer is decided and not built yet, [#372](https://github.com/rodrigo-rac2/SIEAmB/issues/372))
 - **Organisers' panel**: registrations, papers, people and roles, announcements
 - **Certificates** and **proceedings** (not built yet)
@@ -59,7 +59,7 @@ We are the maintainers of this project from here on, so the code must always be 
 |---|---|---|
 | Public pages in 4 languages, two editions | ✅ Live | ✅ |
 | Registration saved in the database | ✅ Live | ✅ |
-| Payment (card and boleto, Mercado Pago) and e-mails | ✅ Live since 2026-11-16 | ✅ (sandbox) |
+| Payment (Pix, card and boleto, Mercado Pago) and e-mails | ✅ Live since 2026-11-16 | ✅ (sandbox) |
 | Accounts, Minha área | ✅ Live since 2026-11-19 | ✅ since 2026-11-17 |
 | Paper submission, reviewers, organisers' panel, announcements, notifications | ✅ Live since 2026-11-19 | ✅ |
 | Review form, results, certificates, proceedings | Not built | Not built |

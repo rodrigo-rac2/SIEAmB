@@ -35,7 +35,7 @@ Public pages also name the committee and speakers, with photo and affiliation, a
 | **Supabase** (database, login, files; region sa-east-1, São Paulo) | Everything above |
 | **Vercel** (the site and its functions) | Requests in transit and the function logs. The logs are meant to carry event names and ids, not documents; check a new log line against that before merging it |
 | **Resend** (e-mail) | Address, subject and text of every e-mail sent |
-| **Mercado Pago** (payment) | What the payer types there: name, e-mail, document, card or boleto data. The account is held by the Empresa Júnior de Engenharia Florestal - UFCG |
+| **Mercado Pago** (payment) | What the payer types there: name, e-mail, document, card or boleto data, or the Pix payment. The account is held by the Empresa Júnior de Engenharia Florestal - UFCG |
 | **Cloudflare** (domain; forwards `inscricoes@sieamb.org` to the committee's Gmail; private R2 bucket for the backups) | The replies people send. The weekly backup of production, encrypted before it leaves GitHub Actions (see [db-backups.md](db-backups.md)) |
 | **The committee's Gmail** | Those replies, and the notices the site sends to organisers |
 | **Spreadsheets exported from the panel** | Whatever the organiser who exported them keeps on their computer |
