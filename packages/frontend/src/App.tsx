@@ -15,6 +15,7 @@ import { MyPapersPage } from './pages/papers/MyPapersPage';
 import { ReviewingPage } from './pages/papers/ReviewingPage';
 import { PaperFormPage } from './pages/papers/PaperFormPage';
 import { PanelPage } from './pages/panel/PanelPage';
+import { RefundKeyPage } from './pages/RefundKeyPage';
 import { CommitteePage } from './pages/CommitteePage';
 import { ContactPage } from './pages/ContactPage';
 import { EditaisPage } from './pages/EditaisPage';
@@ -86,6 +87,8 @@ function AppRoutes() {
           <Route path="painel/pessoas" element={<PanelPage tab="people" />} />
           <Route path="painel/pedidos" element={<PanelPage tab="requests" />} />
           <Route path="painel/duplicados" element={<PanelPage tab="duplicates" />} />
+          <Route path="painel/reembolsos" element={<PanelPage tab="refunds" />} />
+          <Route path="reembolso/chave" element={<RefundKeyPage />} />
           <Route path="avaliacoes" element={<ReviewingPage />} />
           <Route path="meus-trabalhos" element={<MyPapersPage />} />
           <Route path="meus-trabalhos/novo" element={<PaperFormPage />} />

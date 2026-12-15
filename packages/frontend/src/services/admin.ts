@@ -5,7 +5,7 @@
 export type PanelRole = 'ADMIN' | 'ORGANIZER';
 export type MemberRole = 'ADMIN' | 'ORGANIZER' | 'REVIEWER';
 export type ManualStatus = 'CONFIRMED' | 'EXEMPT' | 'CANCELLED';
-export type PanelState = 'PAID' | 'PENDING' | 'UNPAID' | ManualStatus;
+export type PanelState = 'PAID' | 'PENDING' | 'UNPAID' | 'REFUNDED' | ManualStatus;
 
 export interface PanelRegistration {
   id: string;
@@ -20,9 +20,13 @@ export interface PanelRegistration {
   hasAccount: boolean;
   byOrganiser: boolean;
   state: PanelState;
-  payment: 'PAID' | 'PENDING' | 'UNPAID';
+  payment: 'PAID' | 'PENDING' | 'UNPAID' | 'REFUNDED';
   paidCents: number | null;
   paidAt: string | null;
+  /** Refunds (ADR-013), sent only where they are switched on: how it was paid, the refund that stands, and whether the viewer may start one. */
+  paidWith?: PaidWith | null;
+  refund?: { id: string; status: RefundStatus; route: RefundRoute } | null;
+  canRefund?: boolean;
   /** Standing papers this person is an author of (#225). */
   papers?: number;
   manual: { status: ManualStatus; reason: string | null; by: string | null; at: string | null } | null;
@@ -31,7 +35,7 @@ export interface PanelRegistration {
 
 export interface PanelRegistrations {
   role: PanelRole;
-  counts: { total: number; confirmed: number; pending: number; unpaid: number; cancelled: number; deleted: number };
+  counts: { total: number; confirmed: number; pending: number; unpaid: number; refunded: number; cancelled: number; deleted: number };
   registrations: PanelRegistration[];
 }
 
@@ -111,6 +115,15 @@ export interface PanelRequest {
 }
 
 const KNOWN_ERRORS = [
+  'refund_not_found',
+  'nothing_to_refund',
+  'already_refunded',
+  'refund_exists',
+  'route_not_allowed',
+  'mercado_pago_unavailable',
+  'wrong_step',
+  'invalid_pix_key',
+  'payment_update_failed',
   'not_logged_in',
   'not_found',
   'admin_only',
@@ -318,3 +331,106 @@ export const removeAccountEmail = (token: string, slug: string, userId: string, 
 /** The owner sets someone's password (#272). */
 export const setAccountPassword = (token: string, slug: string, userId: string, password: string) =>
   request<{ ok: true }>('POST', 'account-password-set', token, slug, { userId, password });
+
+// ───────────────────────────── Refunds (ADR-013) ─────────────────────────────
+
+/** The refunds area shows only where it is switched on, like every new part (ADR-009). */
+export const refundsEnabled = (): boolean => import.meta.env.VITE_REFUNDS_ENABLED === 'true';
+
+export type PaidWith = 'card' | 'pix' | 'boleto' | 'account' | 'other';
+export type RefundRoute = 'MERCADO_PAGO' | 'PIX_TRANSFER';
+export type RefundStatus = 'PROCESSING' | 'FAILED' | 'AWAITING_KEY' | 'KEY_RECEIVED' | 'DONE' | 'CANCELLED';
+export const PIX_KEY_TYPES = ['CPF', 'EMAIL', 'PHONE', 'RANDOM'] as const;
+export type PixKeyType = (typeof PIX_KEY_TYPES)[number];
+
+export interface PanelRefund {
+  id: string;
+  registrationId: string;
+  fullName?: string;
+  email?: string;
+  paidAt?: string | null;
+  paidWith?: PaidWith;
+  route: RefundRoute;
+  status: RefundStatus;
+  amountCents: number;
+  reason: string;
+  createdAt: string;
+  /** False when nobody asked it in the panel: it was made at Mercado Pago. */
+  askedInPanel: boolean;
+  requestedBy: string | null;
+  /** Refusals of Mercado Pago so far. */
+  attempts: number;
+  /** Mercado Pago's code for the last refusal, or `no_answer`. */
+  mpError: string | null;
+  keyGivenAt: string | null;
+  /** Null when the person gave the key on the form. */
+  keyGivenBy: string | null;
+  /** Sent to who can pay it only. */
+  pixKey?: { type: PixKeyType; value: string } | null;
+  doneAt: string | null;
+  doneBy: string | null;
+  doneNote: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+}
+
+export interface PanelRefunds {
+  role: PanelRole;
+  canAct: boolean;
+  /** Whether Mercado Pago is set up; without it only the Pix route works. */
+  mercadoPago: boolean;
+  refunds: PanelRefund[];
+}
+
+/** A refund that waits for something an administrator does, not for Mercado Pago or for the person. */
+export const refundNeedsAction = (refund: Pick<PanelRefund, 'status' | 'mpError'>): boolean =>
+  refund.status === 'FAILED' || refund.status === 'KEY_RECEIVED' || (refund.status === 'PROCESSING' && refund.mpError === 'no_answer');
+
+type RefundAnswer = { refund: PanelRefund };
+export const fetchRefunds = (token: string, slug: string) => request<PanelRefunds>('GET', 'refunds', token, slug);
+export const startRefund = (token: string, slug: string, id: string, reason: string, route: RefundRoute) =>
+  request<RefundAnswer>('POST', 'refund-start', token, slug, { id, reason, route });
+export const checkRefund = (token: string, slug: string, refundId: string) => request<RefundAnswer>('POST', 'refund-check', token, slug, { refundId });
+export const retryRefund = (token: string, slug: string, refundId: string) => request<RefundAnswer>('POST', 'refund-retry', token, slug, { refundId });
+export const switchRefundToPix = (token: string, slug: string, refundId: string) => request<RefundAnswer>('POST', 'refund-switch', token, slug, { refundId });
+export const requestRefundKey = (token: string, slug: string, refundId: string) => request<RefundAnswer>('POST', 'refund-key-request', token, slug, { refundId });
+export const setRefundKey = (token: string, slug: string, refundId: string, type: PixKeyType, key: string) =>
+  request<RefundAnswer>('POST', 'refund-key-set', token, slug, { refundId, type, key });
+export const markRefundPaid = (token: string, slug: string, refundId: string, note: string) =>
+  request<RefundAnswer>('POST', 'refund-paid', token, slug, { refundId, note });
+export const cancelRefund = (token: string, slug: string, refundId: string, reason: string) =>
+  request<RefundAnswer>('POST', 'refund-cancel', token, slug, { refundId, reason });
+
+// The form where the person gives the Pix key: no login, the link in the e-mail is what it takes.
+
+export interface RefundKeyForm {
+  eventName: string;
+  firstName: string;
+  amountCents: number;
+  /** Whether a key is already there; the key itself never comes back. */
+  received: boolean;
+}
+export type RefundKeyErrorCode = 'refund_not_found' | 'invalid_pix_key' | 'generic';
+export class RefundKeyError extends Error {
+  constructor(readonly code: RefundKeyErrorCode) {
+    super(code);
+    this.name = 'RefundKeyError';
+  }
+}
+async function refundKey(init: RequestInit, query = ''): Promise<RefundKeyForm> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1/admin/refund-key${query}`, init);
+  } catch {
+    throw new RefundKeyError('generic');
+  }
+  const data = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new RefundKeyError(data.error === 'refund_not_found' || data.error === 'invalid_pix_key' ? data.error : 'generic');
+  }
+  return data as RefundKeyForm;
+}
+export const fetchRefundKeyForm = (token: string) => refundKey({ method: 'GET' }, `?token=${encodeURIComponent(token)}`);
+export const sendRefundKey = (token: string, type: PixKeyType, key: string) =>
+  refundKey({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, type, key }) });

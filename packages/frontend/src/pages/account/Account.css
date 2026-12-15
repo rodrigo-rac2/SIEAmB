@@ -52,6 +52,7 @@
 }
 
 .account__state--PENDING,
+.account__state--REFUNDED,
 .account__state--UNPAID {
   color: var(--color-primary-dark);
 }
