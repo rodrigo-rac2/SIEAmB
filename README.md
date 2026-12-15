@@ -14,7 +14,7 @@ Web platform of **SIEAmB** (International Seminar on Environmental Studies), an 
 
 🗂️ **Backlog:** [GitHub Issues](https://github.com/rodrigo-rac2/SIEAmB/issues) organised by [milestones](https://github.com/rodrigo-rac2/SIEAmB/milestones) (see [Backlog and process](#backlog-and-process))
 
-🧭 **Technical decisions:** [docs/adr/](docs/adr/) (ADR-001 to ADR-012) · the original plan of August 2026, kept as history, is in [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+🧭 **Technical decisions:** [docs/adr/](docs/adr/) (ADR-001 to ADR-013) · the original plan of August 2026, kept as history, is in [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 
 📌 **Current status and history:** [.claude/context/STATUS.md](.claude/context/STATUS.md) and [.claude/context/HISTORY.md](.claude/context/HISTORY.md)
 
@@ -74,7 +74,7 @@ Accounts, papers and the panel reached production with the release of 2026-11-19
 - The browser only **saves the registration** straight into the database (anonymous insert, no read). Everything else goes through a Vercel function, which checks who is asking.
 - **Accounts and passwords** are in Supabase Auth. **Roles** are per edition (table `event_members`), plus the owner of the site (`users.is_platform_admin`).
 - **Every e-mail** is first a row in an outbox table and is sent afterwards. A **background job**, started by the database itself every 10 minutes, resends what failed, records the reminders and checks open payments.
-- New parts are **switched on per environment** by a pair of variables (`VITE_ACCOUNTS_ENABLED` and `ACCOUNTS_ENABLED`, for example). Switched off, the screens do not appear and the functions answer 503.
+- New parts are **switched on per environment** by a pair of variables (`VITE_ACCOUNTS_ENABLED` and `ACCOUNTS_ENABLED`, or `VITE_REFUNDS_ENABLED` and `REFUNDS_ENABLED`, for example). Switched off, the screens do not appear and the functions answer 503.
 
 ## Repository structure
 
@@ -91,7 +91,7 @@ SIEAmB/
 │   ├── payments/            #   orders, status, Mercado Pago webhook, background job
 │   └── registrations/       #   notice of a registration received
 ├── docs/
-│   ├── adr/                 # Technical decisions (001 to 012): read before changing how something works
+│   ├── adr/                 # Technical decisions (001 to 013): read before changing how something works
 │   ├── db-backups.md        # How the backup is made and how to restore it
 │   └── IMPLEMENTATION_PLAN.md   # Plan of August 2026, kept as history
 ├── packages/

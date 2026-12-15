@@ -6,7 +6,7 @@ Step-by-step pages for the operations that are done by hand. Each one says who m
 |---|---|
 | [E-mails](emails.md) | Someone says an e-mail never arrived, or e-mails are piling up |
 | [Accounts and registrations](accounts.md) | A wrong e-mail, an account that was never confirmed, a registration under another address |
-| [Payments](payments.md) | Someone paid and the site does not show it, or the reverse |
+| [Payments](payments.md) | Someone paid and the site does not show it, or the reverse; giving money back |
 | [Release and rollback](release.md) | Taking `develop` to production, and going back |
 | [Database backups and restore](../db-backups.md) | Losing data, or rebuilding a database |
 

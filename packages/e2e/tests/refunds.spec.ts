@@ -24,8 +24,9 @@ async function paidRegistration(email: string, fullName: string, type: 'ticket' 
     method: 'POST',
     body: JSON.stringify({ event_id: event, full_name: fullName, email, cpf: randomCpf(), country: 'BR', category: 'ESTUDANTE_POS', modality: 'ONLINE', locale: 'pt-BR', consent_at: new Date().toISOString(), user_id: userId }),
   });
-  // Shaped like a real order id, and unknown to Mercado Pago.
-  const order = `ORDE2E${crypto.randomUUID().replace(/-/g, '').slice(0, 26).toUpperCase()}`;
+  // Shaped like a real order id (a ULID after the prefix), and unknown to Mercado Pago.
+  const ULID = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const order = `ORDTST01${Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => ULID[byte % 32]).join('')}`;
   const [payment] = await admin<{ id: string }[]>('/rest/v1/payments?select=id', {
     method: 'POST',
     body: JSON.stringify({
@@ -74,6 +75,14 @@ const subjectsTo = async (email: string) =>
 const noticesOf = async (userId: string) =>
   (await admin<{ kind: string }[]>(`/rest/v1/notifications?user_id=eq.${userId}&select=kind&order=created_at.asc`)).map((n) => n.kind);
 
+/**
+ * What an administrator was told about one person's refund, by the subjects of the e-mails written
+ * for them. The bell is not read here: its notices are written for all administrators in one step,
+ * and the test accounts created and removed by the tests running beside this one can make that
+ * step fail for everyone (seen once in twelve runs). The e-mails are written one by one.
+ */
+const staffMails = async (email: string, personName: string) => (await subjectsTo(email)).filter((subject) => subject.includes(personName));
+
 test.describe('refunds @refunds', () => {
   test.skip(!SUPABASE_URL || !SERVICE_KEY, 'needs SUPABASE_DEV_URL and SUPABASE_DEV_SERVICE_ROLE_KEY');
   test.skip(({ baseURL }) => !isTestDeployment(baseURL), 'runs against dev and preview deployments only');
@@ -92,14 +101,21 @@ test.describe('refunds @refunds', () => {
     await cleanupAccounts(made);
   });
 
-  /** Logs the administrator in and says whether this deployment has refunds. */
-  async function openPanel(page: Page, adminEmail: string): Promise<boolean> {
-    await logIn(page, adminEmail);
-    const answer = await page.request.get(`/api/v1/admin/refunds?eventSlug=${EVENT}`, { headers: { authorization: `Bearer ${await tokenOf(page)}` } });
-    if (answer.status() === 404) return false;
-    expect(answer.status()).toBe(200);
-    await page.goto(`/${EVENT}/painel`);
-    return true;
+  /**
+   * Whether this deployment has refunds. Asked without a login, so the answer cannot be
+   * mistaken for "this person has no role": 401 where they are on, 404 where they are off.
+   */
+  async function refundsOn(page: Page): Promise<boolean> {
+    const answer = await page.request.get(`/api/v1/admin/refunds?eventSlug=${EVENT}`);
+    expect([401, 404]).toContain(answer.status());
+    return answer.status() === 401;
+  }
+
+  /** Into the panel the way a person goes: through the link in Minha área, with no reload in between. */
+  async function openPanel(page: Page, email: string) {
+    await logIn(page, email);
+    await page.getByTestId('panel-link').click();
+    await expect(page).toHaveURL(new RegExp(`/${EVENT}/painel$`));
   }
 
   test('a boleto goes back by Pix transfer: key asked, given by the person, paid, registration refunded', async ({ page, browser }) => {
@@ -112,7 +128,8 @@ test.describe('refunds @refunds', () => {
     const personName = `Pessoa Boleto E2E ${Date.now()}`;
     const { registrationId, paymentId } = await paidRegistration(personEmail, personName, 'ticket', personId);
 
-    test.skip(!(await openPanel(page, adminEmail)), 'refunds are not switched on in this deployment');
+    test.skip(!(await refundsOn(page)), 'refunds are not switched on in this deployment');
+    await openPanel(page, adminEmail);
 
     // 1. The paid registration offers the refund; a boleto lets the administrator choose the Pix transfer.
     await page.getByLabel('Buscar').fill(personName);
@@ -146,7 +163,7 @@ test.describe('refunds @refunds', () => {
     expect(await paymentStatus(paymentId)).toBe('APPROVED');
     await expect.poll(() => subjectsTo(personEmail)).toContainEqual(expect.stringContaining('chave Pix'));
     await expect.poll(() => noticesOf(personId)).toContain('refund.keyRequest');
-    await expect.poll(() => noticesOf(adminId)).toContain('organiser.refund.keyRequested');
+    await expect.poll(() => staffMails(adminEmail, personName)).toEqual([`Reembolso por Pix: chave pedida a ${personName}`]);
 
     // 3. A second refund of the same registration is refused.
     const token = await tokenOf(page);
@@ -175,7 +192,7 @@ test.describe('refunds @refunds', () => {
     await visitor.close();
     [refund] = await refundsOf(registrationId);
     expect(refund).toMatchObject({ status: 'KEY_RECEIVED', pix_key: 'PHONE:+5583999990000' });
-    await expect.poll(() => noticesOf(adminId)).toContain('organiser.refund.keyReceived');
+    await expect.poll(() => staffMails(adminEmail, personName)).toContain(`Reembolso por Pix: chave recebida de ${personName}`);
 
     // 5. The administrator sees the key and what to do with it, then marks the Pix as paid.
     await page.reload();
@@ -201,7 +218,11 @@ test.describe('refunds @refunds', () => {
     expect(refund).toMatchObject({ status: 'DONE', pix_key: null, key_token: null, done_note: 'Pix feito hoje, teste automático' });
     expect(await paymentStatus(paymentId)).toBe('REFUNDED');
     await expect.poll(() => noticesOf(personId)).toContain('refund.paid');
-    await expect.poll(() => noticesOf(adminId)).toContain('organiser.refund.paid');
+    await expect.poll(() => staffMails(adminEmail, personName)).toEqual([
+      `Reembolso por Pix: chave pedida a ${personName}`,
+      `Reembolso por Pix: chave recebida de ${personName}`,
+      `Reembolso por Pix pago: ${personName}`,
+    ]);
 
     await page.goto(`/${EVENT}/painel`);
     await page.getByLabel('Buscar').fill(personName);
@@ -237,7 +258,8 @@ test.describe('refunds @refunds', () => {
     const personName = `Pessoa Cartão E2E ${Date.now()}`;
     const { registrationId, paymentId } = await paidRegistration(personEmail, personName, 'credit_card');
 
-    test.skip(!(await openPanel(page, adminEmail)), 'refunds are not switched on in this deployment');
+    test.skip(!(await refundsOn(page)), 'refunds are not switched on in this deployment');
+    await openPanel(page, adminEmail);
     const listed = await (await page.request.get(`/api/v1/admin/refunds?eventSlug=${EVENT}`, { headers: { authorization: `Bearer ${await tokenOf(page)}` } })).json();
     test.skip(!listed.mercadoPago, 'Mercado Pago is not set up in this deployment');
 
@@ -264,7 +286,8 @@ test.describe('refunds @refunds', () => {
     expect(refund).toMatchObject({ status: 'FAILED', route: 'MERCADO_PAGO', attempts: 1 });
     expect(refund!.mp_error).toMatch(/not_found/);
     expect(await paymentStatus(paymentId)).toBe('APPROVED');
-    await expect.poll(() => noticesOf(adminId)).toEqual(expect.arrayContaining(['organiser.refund.started', 'organiser.refund.failed']));
+    // One notice per outcome: a refusal that comes at once is told as a refusal, not as "started" and then "refused".
+    await expect.poll(() => staffMails(adminEmail, personName)).toEqual([`Reembolso recusado pelo Mercado Pago: ${personName}`]);
     // The person hears nothing about a refund that did not happen.
     expect((await subjectsTo(personEmail)).filter((subject) => /eembols/.test(subject))).toEqual([]);
 
@@ -282,6 +305,11 @@ test.describe('refunds @refunds', () => {
     [refund] = await refundsOf(registrationId);
     expect(refund).toMatchObject({ status: 'CANCELLED', cancel_reason: 'pedido feito por engano' });
     expect(await paymentStatus(paymentId)).toBe('APPROVED');
+    await expect.poll(() => staffMails(adminEmail, personName)).toEqual([
+      `Reembolso recusado pelo Mercado Pago: ${personName}`,
+      `Reembolso recusado pelo Mercado Pago: ${personName}`,
+      `Reembolso cancelado: ${personName}`,
+    ]);
     await page.goto(`/${EVENT}/painel`);
     await page.getByLabel('Buscar').fill(personName);
     await expect(row).toContainText('Paga');
@@ -294,11 +322,9 @@ test.describe('refunds @refunds', () => {
     const organiserId = await createAccount(organiserEmail, 'Organizadora Reembolso E2E');
     await admin('/rest/v1/event_members', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), event_id: await eventId(), user_id: organiserId, role: 'ORGANIZER' }) });
 
-    const anonymous = await page.request.get(`/api/v1/admin/refunds?eventSlug=${EVENT}`);
-    test.skip(anonymous.status() === 404, 'refunds are not switched on in this deployment');
-    expect(anonymous.status()).toBe(401);
-
-    test.skip(!(await openPanel(page, organiserEmail)), 'refunds are not switched on in this deployment');
+    // A visitor gets "log in first", never a list.
+    test.skip(!(await refundsOn(page)), 'refunds are not switched on in this deployment');
+    await openPanel(page, organiserEmail);
     const headers = { authorization: `Bearer ${await tokenOf(page)}` };
     const listed = await (await page.request.get(`/api/v1/admin/refunds?eventSlug=${EVENT}`, { headers })).json();
     expect(listed.canAct).toBe(false);
@@ -307,8 +333,8 @@ test.describe('refunds @refunds', () => {
       const answer = await page.request.post(`/api/v1/admin/${action}`, { headers, data: { eventSlug: EVENT, id: crypto.randomUUID(), refundId: crypto.randomUUID(), reason: 'tentativa', note: 'tentativa', type: 'CPF', key: '52998224725' } });
       expect([action, answer.status()]).toEqual([action, 403]);
     }
-    await page.goto(`/${EVENT}/painel/reembolsos`);
+    await page.getByRole('link', { name: /Reembolsos/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/${EVENT}/painel/reembolsos$`));
     await expect(page.getByTestId('refunds-counts')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Reembolsos/ })).toBeVisible();
   });
 });
