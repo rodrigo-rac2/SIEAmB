@@ -301,6 +301,13 @@ export class SupabasePaymentStore implements PaymentStore {
     return rows.map(toPayment);
   }
 
+  async listPaidPayments(paidSince: Date, updatedBefore: Date, limit: number): Promise<Payment[]> {
+    const rows = await this.request<PaymentRow[]>(
+      `payments?status=eq.APPROVED&mp_order_id=not.is.null&paid_at=gte.${encodeURIComponent(paidSince.toISOString())}&updated_at=lt.${encodeURIComponent(updatedBefore.toISOString())}&select=${PAYMENT_COLUMNS}&order=updated_at.asc&limit=${limit}`,
+    );
+    return rows.map(toPayment);
+  }
+
   listReminderCandidates(registeredBefore: Date, limit: number): Promise<ReminderCandidate[]> {
     return this.listRegistrations(`created_at=lt.${encodeURIComponent(registeredBefore.toISOString())}`, limit);
   }

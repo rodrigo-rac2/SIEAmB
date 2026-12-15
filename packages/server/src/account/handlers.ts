@@ -298,7 +298,7 @@ export async function authenticate(
   return { user };
 }
 
-export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'CANCELLED';
+export type RegistrationState = 'PAID' | 'PENDING' | 'UNPAID' | 'REFUNDED' | 'CANCELLED';
 
 export function registrationState(registration: Pick<OwnRegistration, 'manualStatus' | 'payments'>): RegistrationState {
   // What an administrator decided wins over the payment (#219).
@@ -307,6 +307,8 @@ export function registrationState(registration: Pick<OwnRegistration, 'manualSta
   const statuses = registration.payments.map((p) => p.status);
   if (statuses.includes('APPROVED')) return 'PAID';
   if (statuses.includes('PENDING')) return 'PENDING';
+  // Refunded (ADR-013): the fee went back and is not owed again, so there is no pay link.
+  if (statuses.includes('REFUNDED')) return 'REFUNDED';
   return 'UNPAID';
 }
 
@@ -453,6 +455,8 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
       const state = registrationState(r);
       const open = r.payments.filter((p) => p.status === 'PENDING').at(-1);
       const paid = r.payments.find((p) => p.status === 'APPROVED');
+      // A refunded registration still points at its payment: that page says what became of it (ADR-013).
+      const refunded = state === 'REFUNDED' ? r.payments.find((p) => p.status === 'REFUNDED') : undefined;
       return {
         id: r.id,
         eventSlug: r.eventSlug,
@@ -471,10 +475,10 @@ async function describe(user: AuthUser, deps: AccountDeps): Promise<Record<strin
         },
         differences: differencesOf(profile, addresses, r),
         state,
-        amountCents: (paid ?? open)?.amountCents ?? null,
+        amountCents: (paid ?? open ?? refunded)?.amountCents ?? null,
         // The pay link is only useful, and only handed out, while something is owed.
         payToken: state === 'UNPAID' ? r.payToken : null,
-        paymentId: (paid ?? open)?.id ?? null,
+        paymentId: (paid ?? open ?? refunded)?.id ?? null,
       };
     }),
     suggestions: matches.map((m) => {

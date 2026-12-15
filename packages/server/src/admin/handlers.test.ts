@@ -142,7 +142,7 @@ describe('registrations list', () => {
     // The payment stays visible whatever was decided by hand.
     expect(byName['Cancelada mas paga']).toMatchObject({ state: 'CANCELLED', payment: 'PAID', paidCents: 7000 });
     expect(byName.Apagada).toMatchObject({ deleted: { reason: 'teste', by: ADMIN.id } });
-    expect(data.counts).toEqual({ total: 5, confirmed: 2, pending: 1, unpaid: 1, cancelled: 1, deleted: 1 });
+    expect(data.counts).toEqual({ total: 5, confirmed: 2, pending: 1, unpaid: 1, refunded: 0, cancelled: 1, deleted: 1 });
   });
 
   it('gives documents to an administrator and not to an organiser', async () => {
@@ -162,7 +162,11 @@ describe('registrations list', () => {
   it('derives the payment state from every payment of the registration', () => {
     const p = (status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'CREATED' | 'REFUNDED' | 'CANCELLED') => ({ status, amountCents: 1, paidAt: null });
     expect(paymentState({ payments: [] })).toBe('UNPAID');
-    expect(paymentState({ payments: [p('CREATED'), p('REJECTED'), p('CANCELLED'), p('REFUNDED')] })).toBe('UNPAID');
+    expect(paymentState({ payments: [p('CREATED'), p('REJECTED'), p('CANCELLED')] })).toBe('UNPAID');
+    // Refunded is its own state: the fee went back and is not owed again (ADR-013).
+    expect(paymentState({ payments: [p('CREATED'), p('REJECTED'), p('CANCELLED'), p('REFUNDED')] })).toBe('REFUNDED');
+    expect(paymentState({ payments: [p('REFUNDED'), p('PENDING')] })).toBe('PENDING');
+    expect(paymentState({ payments: [p('REFUNDED'), p('APPROVED')] })).toBe('PAID');
     expect(paymentState({ payments: [p('REJECTED'), p('PENDING')] })).toBe('PENDING');
     expect(paymentState({ payments: [p('PENDING'), p('APPROVED')] })).toBe('PAID');
   });
@@ -1064,6 +1068,8 @@ describe('payment reminders at the click of a button (#225)', () => {
 
   it.each([
     ['who paid', { payments: [{ status: 'APPROVED' as const, amountCents: 5000, paidAt: null }] }, 409, 'not_remindable'],
+    // Refunded (ADR-013): the fee went back and is not owed again.
+    ['who was refunded', { payments: [{ status: 'REFUNDED' as const, amountCents: 5000, paidAt: '2026-11-20T12:00:00Z' }] }, 409, 'not_remindable'],
     ['confirmed by hand', { manualStatus: 'CONFIRMED' as const }, 409, 'not_remindable'],
     ['exempt', { manualStatus: 'EXEMPT' as const }, 409, 'not_remindable'],
     ['cancelled', { manualStatus: 'CANCELLED' as const }, 409, 'not_remindable'],

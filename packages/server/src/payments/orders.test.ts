@@ -178,6 +178,17 @@ describe('handleCreateOrder: creating the order', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('answers 409 for a registration whose payment was refunded: paying again goes through the organisers (ADR-013)', async () => {
+    const { deps, store, fetchMock } = setup();
+    store.seed({ status: 'REJECTED', mpOrderId: 'ORDTST01M6PCN643FNC0HP9DMKKVM8XA' });
+    store.seed({ status: 'REFUNDED', mpOrderId: ORDER_ID, paidAt: NOW.toISOString() });
+    const response = await handleCreateOrder(post({ token: PAY_TOKEN }), ENV, deps);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'registration_refunded' });
+    expect(store.payments).toHaveLength(2);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('opens a new order after a rejected one', async () => {
     const { deps, store } = setup();
     store.seed({ status: 'REJECTED', mpOrderId: 'ORDTST01AAAAAAAAAAAAAAAAAAAAAAAA' });

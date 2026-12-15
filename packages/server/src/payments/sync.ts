@@ -28,8 +28,10 @@ export async function applyOrderToPayment(
     orderSnapshot: orderSnapshot(order),
   };
   if (!payment.mpOrderId) patch.mpOrderId = order.id;
-  // An unknown Mercado Pago status keeps our status as it is.
-  if (mapped) patch.status = mapped;
+  // An unknown Mercado Pago status keeps our status as it is. A refunded payment stays refunded
+  // (ADR-013): the money went back, through Mercado Pago or by a transfer an organiser made,
+  // and no later reading of the order turns it into a paid one again.
+  if (mapped && payment.status !== 'REFUNDED') patch.status = mapped;
   // The first approval sets the date; a repeated notification must not move it.
   if (mapped === 'APPROVED' && !payment.paidAt) patch.paidAt = now.toISOString();
   const updated = await store.updatePayment(payment.id, patch);
