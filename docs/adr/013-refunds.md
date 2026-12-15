@@ -59,5 +59,5 @@ Other event platforms deal with the boleto case by asking the person for the det
 - A refund through Mercado Pago needs balance in the Mercado Pago account. When there is none, Mercado Pago refuses and the panel offers the Pix transfer.
 - The Pix transfer depends on a person doing it and saying so. Between the transfer and "Marcar como pago" the site still shows the registration as paid.
 - A payment or a registration with a refund cannot be erased from the database (the refund holds it), which is what ADR-006 already asks for.
-- Who asked, paid or cancelled is kept by account id. If that administrator's account is later joined into another (ADR-012), the tab shows a dash for the name; the audit trail still has it.
+- Who asked, paid or cancelled is kept by account id. If that administrator's account is later joined into another (ADR-012), the tab shows a dash for the name.
 - The owner's account at Mercado Pago and the organisers' bank account are outside the site: a wrong amount transferred, or a transfer to a wrong key, is repaired there.
