@@ -8,14 +8,17 @@
 
 The II SIEAmB site is live at https://sieamb.org with the public pages, registration, payment and, **since the release of 2026-11-19** (pull request #274), the submission system: accounts, papers, the organisers' panel, announcements and notices. New work lands on https://dev.sieamb.org first and reaches production through a `develop → main` pull request, with Rodrigo's go.
 
-**On dev only since 2026-12-15, not released: refunds** (#463 with #464 to #469, pull request #470, ADR-013):
+**Release of 2026-12-15: refunds** (pull request #471, `ea7c079`; built in #470, #463 with #464 to #469, ADR-013):
+
+- **Before:** the whole browser suite on the five browser projects against dev passed, with the three refund tests in it. Backup `before-refunds-2026-12-15`, restored and compared by the workflow. The two migrations rehearsed on `sieamb-prod` inside a transaction that was rolled back, then applied. The pair of variables set on Vercel Production.
+- **After, without writing data:** `/version.json` at the merge commit; the public pages answer; the refund actions answer 401 without a login; the page of the Pix key opens and refuses an unknown link; 42 registrations and 34 payments before and after, no refund; the background job of 20:30 UTC answered 200 on the new code with no error. Vercel built `main` by itself this time (#459).
+- **Not checked on production:** the "Reembolsos" tab and the "Reembolsar" button with a login, and any real refund. Rodrigo does one refund of each kind (card, boleto, Pix); #463 stays open until then.
 
 - **What it is:** an Administrador refunds a paid registration from the panel. Card and Pix go back through Mercado Pago; a boleto goes back through Mercado Pago or by a Pix transfer to a key the person gives on a form reached by a link. A "Reembolsos" tab shows each refund step by step, with what to do next. E-mails and notices at every step. A refunded registration reads "Reembolsada" and cannot be paid again. A refund made directly at Mercado Pago is noticed and recorded.
-- **Switch:** `REFUNDS_ENABLED` with `VITE_REFUNDS_ENABLED`, set on Vercel Preview (dev and pull requests) on 2026-12-15. **Not on Production.**
-- **Database:** migrations `20261215010000_refunds` and `20261215020000_refunds_delete_grant`, applied on `sieamb-dev` only.
-- **Tried:** every refunds query against `sieamb-dev`; the browser tests `refunds.spec.ts` on the five browser projects against the preview; one real refund in Mercado Pago's sandbox through the preview (the R$ 30 test card payment of 2026-11-05: returned at once, refund closed, payment `REFUNDED`, a second refund refused). That registration now reads "Reembolsada" on dev, with its refund in the tab.
+- **Switch:** `REFUNDS_ENABLED` with `VITE_REFUNDS_ENABLED`, set on Vercel Preview (dev and pull requests) and on Production on 2026-12-15.
+- **Database:** migrations `20261215010000_refunds` and `20261215020000_refunds_delete_grant`, applied on `sieamb-dev` and on `sieamb-prod` on 2026-12-15.
+- **Tried on dev:** every refunds query against `sieamb-dev`; the browser tests `refunds.spec.ts` on the five browser projects against the preview; one real refund in Mercado Pago's sandbox through the preview (the R$ 30 test card payment of 2026-11-05: returned at once, refund closed, payment `REFUNDED`, a second refund refused). That registration now reads "Reembolsada" on dev, with its refund in the tab.
 - **Not tried, only possible with real money:** a refund of a real Pix, of a real boleto and of a real card on production (Rodrigo has one payment of each kind for this), what Mercado Pago answers when the account has no balance, and how long each kind takes to reach the payer.
-- **For the release:** backup, the two migrations on `sieamb-prod`, the pair of variables on Vercel Production, Rodrigo's go.
 - **Seen while testing, not from this work:** in about 3 of 150 local browser runs a page stayed on "Carregando…" after a login although the server answered every request. Not reproduced on purpose; the daily run on dev will show whether it is real.
 
 **Release of 2026-12-14** (pull request #458, `d803eee`):
@@ -89,6 +92,7 @@ This table is the one place where the state of each part is kept; the README car
 | Reviewers: chosen per paper, "Trabalhos para avaliar" | Live since 2026-11-19 | Live |
 | Organisers' panel: registrations, papers, people and roles, announcements, requests | Live since 2026-11-19 | Live |
 | Notices in the site (bell) | Live since 2026-11-19 | Live |
+| Refunds from the panel: Mercado Pago or Pix transfer, "Reembolsos" tab, form of the Pix key | Live since 2026-12-15, no real refund made yet | Live, sandbox |
 | A person's list of e-mails; "Guardar na conta" on the panel's notice | Live since 2026-12-06 | Live |
 | Panel: "Possíveis duplicados", joining entries of one person | Live since 2026-12-06 | Live |
 | Meus dados: the account next to the registration | Live since 2026-12-07 | Live |

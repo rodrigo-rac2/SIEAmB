@@ -2,14 +2,15 @@
 
 Append a dated entry per working session. Newest first.
 
-## 2026-12-15 — refunds, built and on dev
+## 2026-12-15 — refunds, built and released
 
 - Rodrigo asked how to give money back for a registration, by card, Pix and boleto, with the states of the registration and of the account following. Mercado Pago's Orders API refunds a whole order with one call; a boleto lands in the payer's Mercado Pago account. He questioned the first idea for boleto (pay outside and mark by hand); other platforms collect bank details from the person, so the plan became a Pix key given by the person. He then asked for the panel to guide the organisers through every step, with notices at each one, and for thorough testing before he tries it on production with one real payment of each kind.
 - **Built** (#463 with #464 to #469, pull request #470, ADR-013): table `refunds`, the two routes, the "Reembolsos" tab, the form of the Pix key, e-mails in four languages and notices, the "Reembolsada" state, refunds made at Mercado Pago noticed by the notification and by a re-read every 6 hours. Switched by `REFUNDS_ENABLED` with `VITE_REFUNDS_ENABLED`, on Preview only.
 - **Found by running it for real, and fixed:** the server role could not erase refunds and the cleanup of the browser tests did not remove them, so a test payment with a refund could never be cleaned (second migration, cleanup changed); Mercado Pago rejects an order id that is not shaped like its own with a code of its own (`invalid_path_param`), shown with the general text; a refusal that comes at once is told once, as a refusal.
 - **Learned from Mercado Pago's sandbox:** a card refund answers at once with the order `refunded`, and the refunded order keeps the payment type, so "where the money went" can still be said afterwards. Creating a paid order by the API with a test card was refused (422), so the sandbox refund used a payment made on dev in November.
 - **Test-only observation:** the notices under the bell are written for all administrators in one step; a test administrator removed by another test at that moment makes the step fail for everyone (once in twelve runs, `notifications_failed` in the log). The browser tests read the e-mails written for the administrator instead. On production the list of administrators does not change under a refund.
-- **Left:** Rodrigo's go for the merge and the release; his three real refunds on production; the real Pix payment of #456.
+- **Released the same day**, on Rodrigo's go (pull request #471, `ea7c079`): the whole browser suite on dev first, then backup, rehearsal of the two migrations in a rolled-back transaction, the migrations, the pair of variables on Production, the merge. Vercel built `main` by itself. Checked afterwards without writing data: version, pages, the refund actions closed to visitors, the page of the Pix key, the same counts of registrations and payments, the background job.
+- **Left:** Rodrigo's three real refunds on production (card, boleto, Pix), then #463 closes; the real Pix payment of #456.
 
 ## 2026-12-14 — Pix, release to production
 
