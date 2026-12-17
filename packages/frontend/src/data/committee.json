@@ -437,6 +437,52 @@
     "sortOrder": 20
   },
   {
+    "id": "c27-sys-rodrigo",
+    "eventId": "evt-2027",
+    "name": "Dr. Rodrigo Alves Costa",
+    "role": {
+      "pt-BR": "Equipe de Sistemas",
+      "en": "Systems Team",
+      "es": "Equipo de Sistemas",
+      "zh-CN": "系统团队"
+    },
+    "isCoordinator": true,
+    "institution": "UEPB",
+    "bioMd": {
+      "pt-BR": "Doutor em Ciência da Computação (UFPE). Professor do curso de Ciência da Computação da UEPB, Campus VII. Desenvolveu e mantém a plataforma web do SIEAmB. Tem interesse nos temas Engenharia de Software, Teste de Software e Desenvolvimento de Software Assistido por Inteligência Artificial.",
+      "en": "PhD in Computer Science (UFPE). Professor in the Computer Science programme at UEPB, Campus VII. Developed and maintains the SIEAmB web platform. Interested in Software Engineering, Software Testing and AI-Assisted Software Development.",
+      "es": "Doctor en Ciencias de la Computación (UFPE). Profesor del curso de Ciencias de la Computación de la UEPB, Campus VII. Desarrolló y mantiene la plataforma web del SIEAmB. Se interesa por la Ingeniería de Software, las Pruebas de Software y el Desarrollo de Software Asistido por Inteligencia Artificial.",
+      "zh-CN": "计算机科学博士（UFPE）。UEPB 第七校区计算机科学专业教授。开发并维护 SIEAmB 网络平台。研究兴趣为软件工程、软件测试与人工智能辅助软件开发。"
+    },
+    "photoUrl": "team/rodrigo-costa.jpg",
+    "lattesUrl": "http://lattes.cnpq.br/9704524780307293",
+    "orcidUrl": "https://orcid.org/0000-0002-5265-0705",
+    "sortOrder": 21
+  },
+  {
+    "id": "c27-sys-samuel",
+    "eventId": "evt-2027",
+    "name": "Samuel Araújo Chaves Dias",
+    "role": {
+      "pt-BR": "Equipe de Sistemas",
+      "en": "Systems Team",
+      "es": "Equipo de Sistemas",
+      "zh-CN": "系统团队"
+    },
+    "isCoordinator": false,
+    "institution": "UniFIP",
+    "bioMd": {
+      "pt-BR": "Graduando em Análise e Desenvolvimento de Sistemas (UniFIP).",
+      "en": "Undergraduate student in Systems Analysis and Development (UniFIP).",
+      "es": "Estudiante de grado en Análisis y Desarrollo de Sistemas (UniFIP).",
+      "zh-CN": "系统分析与开发专业本科生（UniFIP）。"
+    },
+    "photoUrl": "team/samuel-dias.jpg",
+    "lattesUrl": null,
+    "orcidUrl": null,
+    "sortOrder": 22
+  },
+  {
     "id": "c25-org-najara",
     "eventId": "evt-2025",
     "name": "Ma. Najara Escarião Agripino",

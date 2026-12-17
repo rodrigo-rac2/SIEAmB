@@ -304,7 +304,12 @@ test.describe('i18n @smoke', () => {
     }
     await page.goto('/2027/organizacao');
     await expect(page.getByRole('heading', { name: 'Idealizadores' })).toBeVisible();
-    for (const group of ['Comitê Científico', 'Equipe de Revisores', 'Equipe de Mídias']) {
+    for (const group of [
+      'Comitê Científico',
+      'Equipe de Revisores',
+      'Equipe de Mídias',
+      'Equipe de Sistemas',
+    ]) {
       await expect(page.getByRole('heading', { name: group })).toBeVisible();
     }
     await expect(page.getByRole('heading', { name: /Thays Alves da Silva/ })).toContainText(
@@ -312,6 +317,10 @@ test.describe('i18n @smoke', () => {
     );
     await expect(page.getByRole('heading', { name: 'Lara Maria Almeida Ferreira' })).toBeVisible();
     await expect(page.locator('img[src*="team/lara-ferreira"]')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Rodrigo Alves Costa/ })).toContainText(
+      'Coordenação da equipe',
+    );
+    await expect(page.getByRole('heading', { name: 'Samuel Araújo Chaves Dias' })).toBeVisible();
     // Arthur left the media team on 2026-11-18 (#297).
     await expect(page.getByRole('heading', { name: 'Arthur Lobato de Andrade' })).toHaveCount(0);
     // Najara is a founder, on the scientific committee and a reviewer: name three times, bio once.

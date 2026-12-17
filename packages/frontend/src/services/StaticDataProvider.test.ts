@@ -95,17 +95,26 @@ describe('StaticDataProvider', () => {
     );
   });
 
-  it('2027 team has the three committee groups with coordinators, 2025 keeps its own plus speakers', async () => {
+  it('2027 team has the four groups with coordinators, 2025 keeps its own plus speakers', async () => {
     const current = await provider.getCurrentEvent();
     const team = await provider.getCommittee(current.id);
     const groups = [...new Set(team.map((m) => sourceText(m.role)))];
-    expect(groups).toEqual(['Comitê Científico', 'Equipe de Revisores', 'Equipe de Mídias']);
+    expect(groups).toEqual([
+      'Comitê Científico',
+      'Equipe de Revisores',
+      'Equipe de Mídias',
+      'Equipe de Sistemas',
+    ]);
     expect(team.filter((m) => m.isCoordinator).map((m) => m.name)).toEqual([
       'Ma. Thays Alves da Silva',
       'Lara Maria Almeida Ferreira',
       'Daniela Torres Teixeira',
+      'Dr. Rodrigo Alves Costa',
     ]);
-    expect(team.every((m) => m.bioMd && sourceText(m.bioMd).length > 40)).toBe(true);
+    const noBio = team
+      .filter((m) => !(m.bioMd && sourceText(m.bioMd).length > 40))
+      .map((m) => m.name);
+    expect(noBio).toEqual([]);
     const first = await provider.getCommittee('evt-2025');
     expect([...new Set(first.map((m) => sourceText(m.role)))]).toEqual([
       'Equipe Organizadora',
@@ -114,10 +123,10 @@ describe('StaticDataProvider', () => {
     ]);
   });
 
-  it('2027 team: every member has a Lattes link, same person keeps the same links and affiliation everywhere', async () => {
+  it('2027 team: every member has a Lattes link except Samuel, same person keeps the same links and affiliation everywhere', async () => {
     const team = await provider.getCommittee('evt-2027');
     const missing = team.filter((m) => !m.lattesUrl).map((m) => m.name);
-    expect(missing).toEqual([]);
+    expect(missing).toEqual(['Samuel Araújo Chaves Dias']);
     for (const m of team) {
       if (m.lattesUrl) expect(m.lattesUrl).toMatch(/^https?:\/\/lattes\.cnpq\.br\/\d{16}$/);
       if (m.orcidUrl)
