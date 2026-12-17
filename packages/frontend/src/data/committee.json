@@ -471,7 +471,12 @@
     },
     "isCoordinator": false,
     "institution": "UniFIP",
-    "bioMd": null,
+    "bioMd": {
+      "pt-BR": "Graduando em Análise e Desenvolvimento de Sistemas (UniFIP).",
+      "en": "Undergraduate student in Systems Analysis and Development (UniFIP).",
+      "es": "Estudiante de grado en Análisis y Desarrollo de Sistemas (UniFIP).",
+      "zh-CN": "系统分析与开发专业本科生（UniFIP）。"
+    },
     "photoUrl": "team/samuel-dias.jpg",
     "lattesUrl": null,
     "orcidUrl": null,

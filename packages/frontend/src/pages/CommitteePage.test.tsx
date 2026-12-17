@@ -46,13 +46,15 @@ describe('CommitteePage (fixtures)', () => {
     expect(names.join(' ')).toMatch(/Rodrigo/);
   });
 
-  it('Systems Team: Samuel shows name, institution and photo, with no bio and no links', async () => {
+  it('Systems Team: Samuel shows name, institution, photo and a short bio, with no links', async () => {
     const { container } = renderAtEvent('/2027/organizacao', <CommitteePage />);
     await screen.findByRole('heading', { name: 'Equipe de Sistemas' });
     const samuel = screen.getByRole('heading', { name: 'Samuel Araújo Chaves Dias' });
     const card = samuel.closest('li');
     expect(card && within(card).getByText('UniFIP')).toBeInTheDocument();
-    expect(card?.querySelector('.person__bio')).toBeNull();
+    expect(card?.querySelector('.person__bio')?.textContent).toMatch(
+      /Graduando em Análise e Desenvolvimento de Sistemas/,
+    );
     expect(card?.querySelector('.person__links')).toBeNull();
     expect(container.querySelectorAll('img[src*="samuel-dias"]')).toHaveLength(1);
     const rodrigo = screen.getByRole('heading', { name: /Rodrigo Alves Costa/ });

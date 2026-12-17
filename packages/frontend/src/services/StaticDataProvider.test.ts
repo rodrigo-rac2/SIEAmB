@@ -111,11 +111,10 @@ describe('StaticDataProvider', () => {
       'Daniela Torres Teixeira',
       'Dr. Rodrigo Alves Costa',
     ]);
-    // Samuel (Systems Team) has no bio on purpose.
     const noBio = team
       .filter((m) => !(m.bioMd && sourceText(m.bioMd).length > 40))
       .map((m) => m.name);
-    expect(noBio).toEqual(['Samuel Araújo Chaves Dias']);
+    expect(noBio).toEqual([]);
     const first = await provider.getCommittee('evt-2025');
     expect([...new Set(first.map((m) => sourceText(m.role)))]).toEqual([
       'Equipe Organizadora',
