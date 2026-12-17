@@ -34,7 +34,7 @@ The II SIEAmB site is live at https://sieamb.org with the public pages, registra
 - **Database:** no change in either release, so no backup was taken.
 - **Checked after:** `/version.json` at each merge commit; the pages answer; `account-email-add` refuses a visitor (401). Before #449 the whole suite ran on the five browser projects against dev, started by hand, and the owner's browser test ran against the preview.
 - GitHub Actions was down for about four and a half hours that afternoon; the checks of #445 only started when it came back.
-- Issue #12 was closed as not planned: Rodrigo does not want an entry of his own on the team page.
+- Issue #12 (Rodrigo's own entry on the team page) was closed as not planned, and Rodrigo reversed that on 2026-12-16: the 2027 organization page has a "Equipe de Sistemas" group with him as coordinator and Samuel Araújo Chaves Dias as member (#474).
 
 **Second release of 2026-12-07** (pull request #441, `3dfe369`):
 
@@ -188,7 +188,6 @@ What it changed:
 - To confirm, from the hand-over checklist (#229): the edital's limits counted by place in the author list; a paper with a reviewer locked for its sender; "Retirar" taken from organisers together with "Alterar"; one manual reminder per person per day; registering with a CPF does not copy it to the account (logged in, the form now takes the document from the account, ADR-010); no unsubscribe link in announcements and reminders.
 - When the committee announces the new schedule: change `closesAt` in `submissionRules.json`.
 - Remove `PAYMENTS_NOW` from Vercel Preview: it was for trying lot 1 before 10 November.
-- His own entry on the team page (#12).
 
 ## Not built
 
