@@ -5,7 +5,7 @@ import { renderAtEvent } from '../test/render';
 import { CommitteePage } from './CommitteePage';
 
 describe('CommitteePage (fixtures)', () => {
-  it('2027: founders first, then the three groups in committee order', async () => {
+  it('2027: founders first, then the four groups in committee order', async () => {
     renderAtEvent('/2027/organizacao', <CommitteePage />);
     await screen.findByRole('heading', { name: 'Equipe de Mídias' });
     const headings = screen.getAllByRole('heading', { level: 2 });
@@ -14,6 +14,7 @@ describe('CommitteePage (fixtures)', () => {
       'Comitê Científico',
       'Equipe de Revisores',
       'Equipe de Mídias',
+      'Equipe de Sistemas',
     ]);
   });
 
@@ -33,15 +34,35 @@ describe('CommitteePage (fixtures)', () => {
     expect(container.querySelectorAll('img[src*="najara-agripino"]')).toHaveLength(3);
   });
 
-  it('marks exactly the three coordinators and never a founder', async () => {
+  it('marks exactly the four coordinators and never a founder', async () => {
     renderAtEvent('/2027/organizacao', <CommitteePage />);
     await screen.findByRole('heading', { name: 'Equipe de Mídias' });
     const badges = screen.getAllByText('Coordenação da equipe');
-    expect(badges).toHaveLength(3);
+    expect(badges).toHaveLength(4);
     const names = badges.map((b) => b.closest('h3')?.textContent ?? '');
     expect(names.join(' ')).toMatch(/Thays/);
     expect(names.join(' ')).toMatch(/Lara/);
     expect(names.join(' ')).toMatch(/Daniela/);
+    expect(names.join(' ')).toMatch(/Rodrigo/);
+  });
+
+  it('Systems Team: Samuel shows name, institution and photo, with no bio and no links', async () => {
+    const { container } = renderAtEvent('/2027/organizacao', <CommitteePage />);
+    await screen.findByRole('heading', { name: 'Equipe de Sistemas' });
+    const samuel = screen.getByRole('heading', { name: 'Samuel Araújo Chaves Dias' });
+    const card = samuel.closest('li');
+    expect(card && within(card).getByText('UniFIP')).toBeInTheDocument();
+    expect(card?.querySelector('.person__bio')).toBeNull();
+    expect(card?.querySelector('.person__links')).toBeNull();
+    expect(container.querySelectorAll('img[src*="samuel-dias"]')).toHaveLength(1);
+    const rodrigo = screen.getByRole('heading', { name: /Rodrigo Alves Costa/ });
+    const rodrigoCard = rodrigo.closest('li');
+    expect(
+      rodrigoCard && within(rodrigoCard).getByRole('link', { name: /Lattes/ }),
+    ).toBeInTheDocument();
+    expect(
+      rodrigoCard && within(rodrigoCard).getByRole('link', { name: /ORCID/ }),
+    ).toBeInTheDocument();
   });
 
   it('has no leftover link to the About page founders', async () => {

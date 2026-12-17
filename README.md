@@ -342,7 +342,7 @@ To run the E2E suite against any published environment: `BASE_URL=https://dev.si
 ## Team
 
 - **Rodrigo Alves Costa** ([@rodrigo-rac2](https://github.com/rodrigo-rac2)) — development and maintenance
-- **Samuel** ([@0Samuel09](https://github.com/0Samuel09)) — maintenance
+- **Samuel Araújo Chaves Dias** ([@0Samuel09](https://github.com/0Samuel09)) — maintenance
 - SIEAmB/UFCG organising committee — content and direction of the event
 
 Licence: [MIT](LICENSE)

@@ -342,7 +342,7 @@ Para rodar a suíte E2E contra qualquer ambiente publicado: `BASE_URL=https://de
 ## Equipe
 
 - **Rodrigo Alves Costa** ([@rodrigo-rac2](https://github.com/rodrigo-rac2)) — desenvolvimento e manutenção
-- **Samuel** ([@0Samuel09](https://github.com/0Samuel09)) — manutenção
+- **Samuel Araújo Chaves Dias** ([@0Samuel09](https://github.com/0Samuel09)) — manutenção
 - Comissão organizadora SIEAmB/UFCG — conteúdo e direção do evento
 
 Licença: [MIT](LICENSE)
